@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "명단 정리 응답",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rows"],
+  "properties": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rowId", "minGpa", "minSemesters", "language", "sectionCondition", "majorMatch", "reviewMemo"],
+        "properties": {
+          "rowId": { "type": "string", "minLength": 1 },
+          "minGpa": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 4.5 },
+          "minSemesters": { "type": ["integer", "null"], "minimum": 1, "maximum": 12 },
+          "language": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["test", "min", "raw"],
+              "properties": {
+                "test": {
+                  "type": "string",
+                  "enum": ["TOEFL_IBT", "TOEFL_IBT_NEW", "TOEFL_ITP", "TOEFL_MBS", "TOEFL_HOME", "IELTS", "IELTS_OSR", "TOEIC", "JLPT", "HSK", "DELF", "ZD", "TESTDAF", "ONDAF", "DELE", "CILS", "OTHER"]
+                },
+                "min": { "type": "string", "minLength": 1 },
+                "raw": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "sectionCondition": { "type": "boolean" },
+          "majorMatch": { "type": ["string", "null"], "enum": ["필수", "권장", "제한없음", null] },
+          "reviewMemo": { "type": "string" }
+        }
+      }
+    }
+  }
+}
