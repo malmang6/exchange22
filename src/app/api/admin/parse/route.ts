@@ -11,7 +11,9 @@ import { toAdminUniversity, UNI_TABLE, type UniFields } from "@/server/universit
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MAX_ROWS = 10;
+// Vercel 함수는 60초에 끊긴다. 한 번에 대학 5개, Gemini는 45초까지만 기다린다.
+const MAX_ROWS = 5;
+const GEMINI_TIMEOUT_MS = 45_000;
 const bodySchema = z.object({ ids: z.array(z.string().regex(/^rec[A-Za-z0-9]{14}$/)).min(1).max(MAX_ROWS) });
 
 // AI 명단 정리: 자격기준 원문 → ai_* 칸. 확정값(final_*)과 공개 여부는 건드리지 않는다.
@@ -38,7 +40,7 @@ export async function POST(req: Request) {
 
     let updates: { id: string; fields: Partial<UniFields> }[];
     try {
-      const raw = await generateJson({ system, user: JSON.stringify({ rows: requested }), schema: PARSE_GEMINI_SCHEMA, temperature: 0 });
+      const raw = await generateJson({ system, user: JSON.stringify({ rows: requested }), schema: PARSE_GEMINI_SCHEMA, temperature: 0, timeoutMs: GEMINI_TIMEOUT_MS });
       const check = checkParseResponse(requested, raw);
       updates = records.map((r) => {
         const row = check.rows.get(r.id);

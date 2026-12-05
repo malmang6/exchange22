@@ -21,9 +21,14 @@ export async function generateJson(opts: {
   user: string;
   schema: GeminiSchema;
   temperature: number;
+  /** 이 시간(밀리초)이 지나면 기다리지 않고 실패로 끝낸다 */
+  timeoutMs?: number;
 }): Promise<unknown> {
   const url = `${env.geminiApiUrl()}/v1beta/models/${encodeURIComponent(env.geminiModel())}:generateContent`;
-  const res = await fetch(url, {
+  const started = Date.now();
+  let res: Response;
+  try {
+    res = await fetch(url, {
     method: "POST",
     headers: { "x-goog-api-key": env.geminiKey(), "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -33,10 +38,20 @@ export async function generateJson(opts: {
         temperature: opts.temperature,
         responseMimeType: "application/json",
         responseSchema: opts.schema,
+        // 칸 정리·문장 쓰기라 깊은 생각이 필요 없다. 응답 시간을 줄인다.
+        thinkingConfig: { thinkingLevel: "low" },
       },
     }),
     cache: "no-store",
+    signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
   });
+  } catch (e) {
+    const sec = Math.round((Date.now() - started) / 1000);
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new GeminiError(`Gemini 응답이 ${sec}초 안에 오지 않아 중단했습니다. 대학 수를 줄여 다시 정리하세요.`);
+    }
+    throw new GeminiError(`Gemini에 연결하지 못했습니다: ${e instanceof Error ? e.message : e}`);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = data?.error?.message || `HTTP ${res.status}`;

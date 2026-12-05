@@ -63,11 +63,11 @@ await page.getByRole("button", { name: "AI 정리 실행 (대기 11개)" }).wait
 assert.equal(await page.getByTestId("uni-card").count(), 11);
 ok("새로고침으로 11개 표시");
 
-// 5) AI 정리 (10 + 1 두 묶음)
+// 5) AI 정리 (5 + 5 + 1 세 묶음)
 const before = apiCalls.filter((c) => c === "POST /api/admin/parse").length;
 await page.getByRole("button", { name: "AI 정리 실행 (대기 11개)" }).click();
 await page.getByRole("button", { name: "실패 1개 다시 정리" }).waitFor();
-assert.equal(apiCalls.filter((c) => c === "POST /api/admin/parse").length - before, 2);
+assert.equal(apiCalls.filter((c) => c === "POST /api/admin/parse").length - before, 3);
 d = await dump();
 const by = (n) => d.Universities.find((u) => u.fields.name === n).fields;
 assert.equal(by("(가상) 사아대학").parse_status, "실패");
@@ -78,7 +78,7 @@ assert.equal(by("(가상) 다라대학").ai_min_gpa, 3.3);
 assert.equal(by("(가상) 다라대학").ai_min_semesters, 4);
 assert.equal(by("(가상) 다라대학").ai_major_match, "필수");
 assert.ok(d.Universities.every((u) => u.fields.final_language === undefined && !u.fields.published), "AI가 확정값·공개를 건드리지 않음");
-ok("AI 정리: 10개 완료 + 지어낸 값 1개 실패(AI 값 미저장), 확정값·공개 그대로");
+ok("AI 정리: 5개씩 3번, 10개 완료 + 지어낸 값 1개 실패(AI 값 미저장), 확정값·공개 그대로");
 
 // 실패 다시 정리 → 여전히 실패(가짜 서버 동작), 자동 재시도 없음 확인
 const n1 = apiCalls.filter((c) => c === "POST /api/admin/parse").length;

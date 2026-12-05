@@ -14,7 +14,7 @@ import { DISCLAIMER } from "@/lib/constants";
 import { adminFetch } from "./api";
 import { UniversityCard, stageOf, type Stage } from "./university-card";
 
-const BATCH = 10;
+const BATCH = 5; // 서버 /api/admin/parse 의 MAX_ROWS와 같게
 
 const FILTERS: { id: "all" | Stage; label: string }[] = [
   { id: "all", label: "전체" },
@@ -51,7 +51,7 @@ export function ReviewTab({ onAuthError }: { onAuthError: (e: unknown) => void }
   const replace = (items: AdminUniversity[]) =>
     setList((cur) => cur && cur.map((u) => items.find((x) => x.id === u.id) ?? u));
 
-  /** 선택한 행을 10개씩 차례로 정리한다. 실패하면 그 자리에서 멈춘다(자동 재시도 없음). */
+  /** 선택한 행을 5개씩 차례로 정리한다. 실패하면 그 자리에서 멈춘다(자동 재시도 없음). */
   const runParse = async (ids: string[]) => {
     if (!ids.length) return;
     stopRef.current = false;
