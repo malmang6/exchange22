@@ -56,7 +56,10 @@ export async function generateJson(opts: {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = data?.error?.message || `HTTP ${res.status}`;
+    if (res.status === 429) {
+      throw new GeminiError("AI 사용 한도를 넘었습니다(Gemini 429). 한도가 다시 채워진 뒤 시도하세요. 판정 결과는 그대로 볼 수 있습니다.");
+    }
+    const msg = String(data?.error?.message || `HTTP ${res.status}`).slice(0, 300);
     throw new GeminiError(`Gemini 호출 실패 (${res.status}): ${msg}`);
   }
   const text: string | undefined = data?.candidates?.[0]?.content?.parts
