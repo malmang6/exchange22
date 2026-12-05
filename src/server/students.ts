@@ -8,7 +8,7 @@ import { DATE_EXEMPT } from "@/lib/language";
 import type { StudentForm } from "@/lib/student-input";
 import { createRecords, listRecords, updateRecords } from "./airtable";
 import { buildExplainRequest, explain, explainTimeout, type ExplainRequest } from "./explain";
-import { resultMail, sendMail } from "./mail";
+import { resultMail, sendMail, type MailUni } from "./mail";
 import { now } from "./env";
 import { listPublishedForJudge } from "./universities";
 
@@ -117,7 +117,15 @@ export async function submitStudent(input: StudentForm): Promise<{ token: string
       email: input.email,
       counts: summary.counts,
       aiSummary: ai,
-      issues: judged.filter(({ r }) => r.verdict !== "가능").map(({ u, r }) => ({ name: u.name, verdict: r.verdict, reason: r.reasons[0] ?? "" })),
+      rows: judged.map(({ u, r }) => ({
+        name: u.name,
+        country: u.country,
+        language: u.language,
+        programType: u.programType,
+        quota: u.quota,
+        verdict: r.verdict,
+        reasons: r.reasons,
+      })),
     });
   }
   return { token, studentId: created.id };
@@ -148,11 +156,11 @@ export async function deliverResultMail(p: {
   email: string;
   counts: Record<Verdict, number>;
   aiSummary: string | null;
-  issues: { name: string; verdict: Verdict; reason: string }[];
+  rows: MailUni[];
 }) {
   let fields: Partial<StudentFields>;
   try {
-    const m = resultMail({ token: p.token, counts: p.counts, aiSummary: p.aiSummary, issues: p.issues });
+    const m = resultMail({ token: p.token, counts: p.counts, aiSummary: p.aiSummary, rows: p.rows });
     await sendMail({ to: p.email, ...m, idempotencyKey: `${p.token}-result` });
     fields = { result_mail_sent_at: new Date().toISOString() };
   } catch (e) {
@@ -296,4 +304,17 @@ export async function loadStudentResult(token: string): Promise<StudentResult | 
     aiStatus: st.fields.ai_status ?? "",
     rows,
   };
+}
+
+/** 결과 행을 메일용 대학 목록으로 */
+export function toMailRows(rows: ResultRow[]): MailUni[] {
+  return rows.map((r) => ({
+    name: r.university?.name ?? "",
+    country: r.university?.country ?? "",
+    language: r.university?.language ?? "",
+    programType: r.university?.programType ?? "",
+    quota: r.university?.quota ?? 0,
+    verdict: r.verdict,
+    reasons: r.reasons,
+  }));
 }

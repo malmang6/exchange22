@@ -3,7 +3,7 @@ import "server-only";
 import { DEADLINES, daysUntil } from "@/lib/constants";
 import { listRecords, updateRecords } from "./airtable";
 import { reminderMail, sendMail } from "./mail";
-import { deliverResultMail, loadStudentResult, STUDENT_TABLE, type StudentFields } from "./students";
+import { deliverResultMail, loadStudentResult, toMailRows, STUDENT_TABLE, type StudentFields } from "./students";
 
 // 매일 1회(Vercel Cron, KST 09:00): D-7·D-1 리마인더 + 시도조차 못 한 결과 메일 보완.
 // 대상은 "발송일시 칸이 비어 있고 메일오류가 없는 동의 학생"을 매번 찾아 고른다 → 두 번 보내지 않는다.
@@ -51,7 +51,10 @@ export async function runReminders(asOf: Date): Promise<ReminderReport> {
       const token = t.fields.submission_id ?? "";
       let fields: Partial<StudentFields>;
       try {
-        const m = reminderMail({ token, daysLeft });
+        // 가능 대학을 메일에 꼭 넣기 위해 결과를 읽는다(못 읽으면 보내지 않고 오류로 기록)
+        const data = await loadStudentResult(token);
+        if (!data) throw new Error("판정 결과를 찾을 수 없습니다");
+        const m = reminderMail({ token, daysLeft, counts: data.counts, rows: toMailRows(data.rows), asOf });
         await sendMail({ to: t.fields.email ?? "", ...m, idempotencyKey: `${token}-${kind}` });
         fields = { [field]: new Date().toISOString() };
         report.reminders.sent++;
@@ -82,9 +85,7 @@ export async function runReminders(asOf: Date): Promise<ReminderReport> {
       email: s.fields.email ?? "",
       counts: data.counts,
       aiSummary: data.aiStatus === "완료" ? data.aiSummary : null,
-      issues: data.rows
-        .filter((r) => r.verdict !== "가능")
-        .map((r) => ({ name: r.university?.name ?? "", verdict: r.verdict, reason: r.reasons[0] ?? "" })),
+      rows: toMailRows(data.rows),
     });
     const after = await listRecords<StudentFields>(STUDENT_TABLE, { filterByFormula: `{submission_id}='${s.fields.submission_id}'`, fields: ["result_mail_sent_at"], maxRecords: 1 });
     if (after[0]?.fields.result_mail_sent_at) report.resultMails.sent++;

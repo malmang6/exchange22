@@ -65,7 +65,7 @@ Object.assign(process.env, {
 const { sendMail, resultMail, mailProvider, MailError } = await import("../../src/server/mail");
 
 assert.equal(mailProvider(), "gmail");
-const m = resultMail({ token: "t".repeat(32), counts: { 가능: 1, 조건부: 0, 불가: 0 }, aiSummary: null, issues: [] });
+const m = resultMail({ token: "t".repeat(32), counts: { 가능: 1, 조건부: 0, 불가: 0 }, aiSummary: null, rows: [] });
 await sendMail({ to: "virtual.student@example.com", ...m, idempotencyKey: "tok-result" });
 assert.equal(received.length, 1);
 assert.match(received[0].from, /virtual\.sender@example\.com/);

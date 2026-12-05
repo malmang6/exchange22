@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 
 const APP = process.env.APP || "http://127.0.0.1:3100";
 const dump = async () => (await fetch("http://127.0.0.1:4101/__dump")).json();
+await fetch("http://127.0.0.1:4101/__reset"); // 다른 시험이 남긴 데이터 지우기(실행 순서와 상관없이 통과)
 const ok = (m) => console.log("✔", m);
 
 const browser = await chromium.launch();

@@ -126,7 +126,12 @@ assert.equal(box.mails.length, 1);
 const mail = box.mails[0];
 assert.deepEqual(mail.to, ["virtual.student@example.com"]);
 assert.match(mail.subject, /결과 요약: 가능 1곳 · 1차 지원 마감 2\/1/);
-for (const t of ["가능 1곳 · 조건부 1곳 · 불가 2곳", "스마트학생지원시스템(onestop.pusan.ac.kr)", "AI 판정은 참고용입니다", "소속 단과대학 행정실", `https://exchange22.vercel.app/result/${st1.submission_id}`, "기준일: 2027. 1. 23.", "임의로 정한 날짜", "2027학년도 2학기"])
+assert.ok(mail.text.includes("가능 1곳 · 조건부 1곳 · 불가 2곳"), "글자 메일에 판정 수");
+const okUni = (await dump()).Universities.find((u) => u.id === d.Results.find((r) => r.fields.verdict === "가능").fields.university[0]).fields.name;
+for (const t of ["지원 가능한 대학 (1곳)", okUni, `지원 가능: ${okUni}`])
+  assert.ok(mail.html.includes(t), `메일 HTML에 '${t}'`);
+assert.ok(mail.text.includes("지원 가능한 대학 (1곳)") && mail.text.includes(okUni), "글자 메일에 가능 대학");
+for (const t of ["스마트학생지원시스템(onestop.pusan.ac.kr)", "AI 판정은 참고용입니다", "소속 단과대학 행정실", `https://exchange22.vercel.app/result/${st1.submission_id}`, "기준일: 2027. 1. 23.", "임의로 정한 날짜", "2027학년도 2학기"])
   assert.ok(mail.text.includes(t) && mail.html.includes(t.replace("&", "&amp;")), `메일에 '${t}'`);
 assert.equal(mail.key, `${st1.submission_id}-result`);
 const sentReq = JSON.stringify(box.explainRequests[0]);
@@ -161,7 +166,7 @@ const t4 = (await submitApi({ notifyConsent: true, email: "virtual4@example.com"
 const st4 = (await dump()).Students.find((x) => x.fields.submission_id === t4).fields;
 assert.equal(st4.ai_status, "실패"); assert.ok(st4.result_mail_sent_at, "AI가 실패해도 결과 메일은 보냄");
 const m4 = (await (await fetch(`${MOCK}/__mails`)).json()).mails.at(-1);
-assert.ok(!m4.text.includes("AI 설명"), "AI 설명 없이 규칙 결과만"); assert.ok(m4.text.includes("부족한 점"));
+assert.ok(!m4.text.includes("AI 설명"), "AI 설명 없이 규칙 결과만"); assert.ok(m4.text.includes("지원 가능한 대학 (") && /■ (조건부|불가) \(/.test(m4.text), "가능 대학 칸 + 규칙 결과");
 await fetch(`${MOCK}/__mode?gemini=good`);
 ok("메일 실패 → mail_error 기록(재발송 없음), Gemini 오류여도 제출·메일은 성공");
 
