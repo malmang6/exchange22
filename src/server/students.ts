@@ -3,10 +3,12 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { kstDate, SCORE_VALID_FROM } from "@/lib/constants";
-import { alternativesText, findAlternatives, judge, summarize, type JudgeResult, type Verdict } from "@/lib/judge";
+import { alternativeLine, alternativesText, findAlternatives, judge, summarize, type JudgeResult, type Verdict } from "@/lib/judge";
 import { DATE_EXEMPT } from "@/lib/language";
 import type { StudentForm } from "@/lib/student-input";
-import { createRecords, listRecords } from "./airtable";
+import { createRecords, listRecords, updateRecords } from "./airtable";
+import { buildExplainRequest, explain, type ExplainRequest } from "./explain";
+import { resultMail, sendMail } from "./mail";
 import { now } from "./env";
 import { listPublishedForJudge } from "./universities";
 
@@ -99,7 +101,67 @@ export async function submitStudent(input: StudentForm): Promise<{ token: string
     RESULT_TABLE,
     judged.map(({ u, r }, i) => toResultFields(token, i + 1, created.id, u.id, u.criteriaRaw, r, alternativesText(r, alts), realNow)),
   );
+
+  // 여기까지 저장되면 결과 화면은 열 수 있다. 아래 AI 설명·메일은 실패해도 제출은 성공으로 둔다.
+  const explainReq = buildExplainRequest(
+    judged.map(({ u, r }) => ({ name: u.name, country: u.country, verdict: r.verdict, reasons: r.reasons })),
+    alts.map(alternativeLine),
+    now(),
+  );
+  const ai = await runExplanation(created.id, explainReq);
+  if (input.notifyConsent) {
+    await deliverResultMail({
+      studentId: created.id,
+      token,
+      email: input.email,
+      counts: summary.counts,
+      aiSummary: ai,
+      issues: judged.filter(({ r }) => r.verdict !== "가능").map(({ u, r }) => ({ name: u.name, verdict: r.verdict, reason: r.reasons[0] ?? "" })),
+    });
+  }
   return { token, studentId: created.id };
+}
+
+/** AI 설명을 만들어 학생 행에 저장. 성공하면 요약 문장을, 실패하면 null. 자동 재시도 없음. */
+export async function runExplanation(studentId: string, req: ExplainRequest): Promise<string | null> {
+  const ex = await explain(req);
+  if (!ex.ok) console.error("explain failed", ex.error);
+  try {
+    await updateRecords<StudentFields>(STUDENT_TABLE, [
+      {
+        id: studentId,
+        fields: ex.ok ? { ai_summary: ex.value.summary, ai_steps: JSON.stringify(ex.value.steps), ai_status: "완료" } : { ai_status: "실패" },
+      },
+    ]);
+  } catch (e) {
+    console.error("save explanation failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+  return ex.ok ? ex.value.summary : null;
+}
+
+/** 결과 메일 1회 발송. 성공하면 발송 시각, 실패하면 오류를 적는다(다시 보내지 않음). */
+export async function deliverResultMail(p: {
+  studentId: string;
+  token: string;
+  email: string;
+  counts: Record<Verdict, number>;
+  aiSummary: string | null;
+  issues: { name: string; verdict: Verdict; reason: string }[];
+}) {
+  let fields: Partial<StudentFields>;
+  try {
+    const m = resultMail({ token: p.token, counts: p.counts, aiSummary: p.aiSummary, issues: p.issues });
+    await sendMail({ to: p.email, ...m, idempotencyKey: `${p.token}-result` });
+    fields = { result_mail_sent_at: new Date().toISOString() };
+  } catch (e) {
+    fields = { mail_error: `결과 메일: ${e instanceof Error ? e.message : String(e)}`.slice(0, 1000) };
+  }
+  try {
+    await updateRecords<StudentFields>(STUDENT_TABLE, [{ id: p.studentId, fields }]);
+  } catch (e) {
+    console.error("save mail status failed", e instanceof Error ? e.message : e);
+  }
 }
 
 function toResultFields(
@@ -145,6 +207,7 @@ export type ResultRow = {
 };
 
 export type StudentResult = {
+  studentId: string;
   submittedAt: string;
   summaryText: string;
   counts: Record<Verdict, number>;
@@ -222,6 +285,7 @@ export async function loadStudentResult(token: string): Promise<StudentResult | 
     countries = JSON.parse(st.fields.countries ?? "[]");
   } catch {}
   return {
+    studentId: st.id,
     submittedAt: st.fields.submitted_at ?? "",
     summaryText: summarize(rows).text,
     counts,

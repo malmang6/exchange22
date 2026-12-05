@@ -7,6 +7,10 @@ const store = { Universities: [], Students: [], Results: [] };
 let seq = 0;
 const newId = () => "rec" + String(++seq).padStart(14, "0");
 export const calls = { airtable: 0, gemini: 0 };
+let geminiMode = "good";
+const explainRequests = [];
+const mails = [];
+let mailMode = "good";
 
 const readBody = (req) => new Promise((ok) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => ok(b ? JSON.parse(b) : null)); });
 const send = (res, code, obj) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
@@ -14,7 +18,9 @@ const send = (res, code, obj) => { res.writeHead(code, { "Content-Type": "applic
 function airtable(req, res) {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/__dump") return send(res, 200, store);
-  if (url.pathname === "/__reset") { for (const k of Object.keys(store)) store[k] = []; seq = 0; return send(res, 200, {}); }
+  if (url.pathname === "/__mode") { geminiMode = url.searchParams.get("gemini") ?? geminiMode; mailMode = url.searchParams.get("mail") ?? mailMode; return send(res, 200, { geminiMode, mailMode }); }
+  if (url.pathname === "/__mails") return send(res, 200, { mails, explainRequests });
+  if (url.pathname === "/__reset") { for (const k of Object.keys(store)) store[k] = []; seq = 0; mails.length = 0; explainRequests.length = 0; geminiMode = "good"; mailMode = "good"; return send(res, 200, {}); }
   calls.airtable++;
   if (req.headers.authorization !== "Bearer test-airtable-token") return send(res, 401, { error: { type: "AUTHENTICATION_REQUIRED" } });
   const m = url.pathname.match(/^\/v0\/(app[^/]+)\/([^/]+)(?:\/([^/]+))?$/);
@@ -120,11 +126,37 @@ function gemini(req, res) {
     if (!body.generationConfig?.responseSchema || body.generationConfig.responseMimeType !== "application/json")
       return send(res, 400, { error: { message: "schema missing" } });
     const input = JSON.parse(body.contents[0].parts[0].text);
-    const rows = input.rows.map(fakeParse);
-    send(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ rows }) }] }, finishReason: "STOP" }] });
+    const reply = (obj) => send(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, finishReason: "STOP" }] });
+    if (input.counts) {
+      // 판정 설명. geminiMode: good | bad(합격 가능성 언급) | error(500)
+      explainRequests.push(input);
+      if (geminiMode === "error") return send(res, 500, { error: { message: "mock 500" } });
+      const c = input.counts;
+      const total = c["가능"] + c["조건부"] + c["불가"];
+      const summary = `희망 국가의 ${total}개 대학 중 가능 ${c["가능"]}곳, 조건부 ${c["조건부"]}곳, 불가 ${c["불가"]}곳으로 판정되었습니다. ` +
+        (geminiMode === "bad" ? "가능 대학은 합격 가능성이 높습니다. " : "조건부 대학은 전공과 어학 영역별 점수를 확인해야 합니다. ") +
+        `1차 온라인 지원은 ${input.schedule.onlineDeadline}에 마감됩니다.`;
+      return reply({ summary, steps: ["조건부 대학의 전공과 개설 강의를 파견대학 홈페이지에서 확인하기", "스마트학생지원시스템에서 본인이 직접 온라인 지원하고, 서류를 소속 단과대학 행정실에 제출하기"] });
+    }
+    reply({ rows: input.rows.map(fakeParse) });
+  });
+}
+
+// 가짜 Resend: 멱등 키가 같으면 새로 보내지 않는다
+function mail(req, res) {
+  if (req.headers.authorization !== "Bearer test-mail-key") return send(res, 401, { name: "validation_error", message: "API key is invalid" });
+  return readBody(req).then((body) => {
+    if (mailMode === "error") return send(res, 422, { name: "validation_error", message: "mock mail error" });
+    const key = req.headers["idempotency-key"];
+    const prev = mails.find((m) => m.key === key);
+    if (prev) return send(res, 200, { id: prev.id });
+    const m = { id: "mail_" + (mails.length + 1), key, ...body };
+    mails.push(m);
+    send(res, 200, { id: m.id });
   });
 }
 
 http.createServer(airtable).listen(4101, "127.0.0.1");
+http.createServer(mail).listen(4103, "127.0.0.1");
 http.createServer(gemini).listen(4102, "127.0.0.1");
 console.log("mock airtable :4101, gemini :4102");

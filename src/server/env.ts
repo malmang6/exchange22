@@ -13,9 +13,13 @@ export const env = {
   geminiKey: () => required("GEMINI_API_KEY"),
   geminiModel: () => required("GEMINI_MODEL").replace(/^models\//, ""),
   adminToken: () => required("ADMIN_TOKEN"),
+  mailKey: () => required("MAIL_API_KEY"),
+  mailFrom: () => required("MAIL_FROM"),
+  appBaseUrl: () => required("APP_BASE_URL").replace(/\/+$/, ""),
   // 시험용으로만 바꾼다(가짜 서버). 운영에서는 비워 둔다.
   airtableApiUrl: () => process.env.AIRTABLE_API_URL || "https://api.airtable.com",
   geminiApiUrl: () => process.env.GEMINI_API_URL || "https://generativelanguage.googleapis.com",
+  mailApiUrl: () => process.env.MAIL_API_URL || "https://api.resend.com",
 };
 
 /** 서비스 기준 시각. SIMULATED_NOW가 있으면 그 값(모집 당시로 임의 설정), 없으면 실제 시각. */

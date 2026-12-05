@@ -105,7 +105,7 @@ await page.screenshot({ path: process.env.SHOT_DIR + "/4_result.png", fullPage: 
 
 // 5) 저장 내용
 const d = await dump();
-assert.equal(d.Students.length, 1);
+assert.equal(d.Students.length, 1);  // (뒤 단계에서 가상 학생을 더 만든다)
 const st = d.Students[0].fields;
 assert.equal(st.department, "가상경영학과"); assert.equal(st.gpa, 3.2); assert.equal(st.notify_consent, true);
 assert.equal(st.verdict_summary, "가능 1 / 조건부 1 / 불가 2");
@@ -114,6 +114,56 @@ assert.ok(d.Results.every((r) => r.fields.student[0] === d.Students[0].id && r.f
 const dara = d.Results.find((r) => r.fields.reasons.includes("3.30"));
 assert.equal(dara.fields.verdict, "불가"); assert.equal(dara.fields.rule2_gpa, "불가");
 ok("Airtable: 학생 1행, 판정결과 4행(학생·대학 연결, 규칙별 값)");
+
+// 5-1) AI 설명과 결과 메일
+const ai = page.locator("section", { has: page.getByRole("heading", { name: "AI 설명" }) });
+await ai.getByText("가능 1곳, 조건부 1곳, 불가 2곳").waitFor();
+assert.match(await ai.innerText(), /AI 판정은 참고용입니다/, "AI 설명 바로 아래 고정 문구");
+const st1 = (await dump()).Students[0].fields;
+assert.equal(st1.ai_status, "완료"); assert.ok(JSON.parse(st1.ai_steps).length >= 2); assert.ok(st1.result_mail_sent_at); assert.equal(st1.mail_error, undefined);
+let box = await (await fetch(`${MOCK}/__mails`)).json();
+assert.equal(box.mails.length, 1);
+const mail = box.mails[0];
+assert.deepEqual(mail.to, ["virtual.student@example.com"]);
+assert.match(mail.subject, /결과 요약: 가능 1곳 · 1차 지원 마감 7\/26/);
+for (const t of ["가능 1곳 · 조건부 1곳 · 불가 2곳", "스마트학생지원시스템(onestop.pusan.ac.kr)", "AI 판정은 참고용입니다", "소속 단과대학 행정실", `https://exchange22.vercel.app/result/${st1.submission_id}`, "기준일: 2026. 7. 17.", "2027학년도 2학기"])
+  assert.ok(mail.text.includes(t) && mail.html.includes(t.replace("&", "&amp;")), `메일에 '${t}'`);
+assert.equal(mail.key, `${st1.submission_id}-result`);
+const sentReq = JSON.stringify(box.explainRequests[0]);
+assert.ok(!sentReq.includes("virtual.student") && !sentReq.includes("가상경영학과"), "AI에 메일·학과를 보내지 않음");
+ok("AI 설명 표시 + 고정 문구, 결과 메일 1통(요약·링크·지원 안내·고정 문구), AI 요청에 개인정보 없음");
+
+// 5-2) AI 설명 검사 실패 → 저장 안 함, 동의 안 하면 메일 없음, [설명 다시 만들기]
+await fetch(`${MOCK}/__mode?gemini=bad`);
+const submitApi = (extra) => fetch(`${APP}/api/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ department: "가상학과", semesters: 6, gpa: 3.6, academicProbation: false, scores: [{ test: "IELTS", score: "7.0", date: "2026-02-01" }], countries: ["가상국A"], email: "virtual2@example.com", notifyConsent: false, ...extra }) }).then((r) => r.json());
+const t2 = (await submitApi({})).token;
+assert.ok(t2);
+const st2 = (await dump()).Students.find((x) => x.fields.submission_id === t2).fields;
+assert.equal(st2.ai_status, "실패"); assert.equal(st2.ai_summary, undefined, "검사 실패한 설명은 저장하지 않음");
+assert.equal(st2.result_mail_sent_at, undefined); assert.equal((await (await fetch(`${MOCK}/__mails`)).json()).mails.length, 1, "동의 안 하면 메일 없음");
+await page.goto(`${APP}/result/${t2}`);
+await page.getByText("설명을 불러오지 못했습니다.").waitFor();
+const geminiCalls = (await (await fetch(`${MOCK}/__mails`)).json()).explainRequests.length;
+await page.waitForTimeout(1500);
+assert.equal((await (await fetch(`${MOCK}/__mails`)).json()).explainRequests.length, geminiCalls, "화면이 스스로 다시 부르지 않음");
+await fetch(`${MOCK}/__mode?gemini=good`);
+await page.getByRole("button", { name: "설명 다시 만들기" }).click();
+await page.getByText("가능 0곳, 조건부 2곳, 불가 0곳").waitFor();
+ok("AI 설명 검사 실패 → 미저장·실패 안내, 동의 없으면 메일 없음, [설명 다시 만들기]로 생성");
+
+// 5-3) 메일 실패 → 오류 기록, 다시 보내지 않음
+await fetch(`${MOCK}/__mode?mail=error`);
+const t3 = (await submitApi({ notifyConsent: true, email: "virtual3@example.com" })).token;
+const st3 = (await dump()).Students.find((x) => x.fields.submission_id === t3).fields;
+assert.match(st3.mail_error, /결과 메일: 메일 발송 실패 \(422\)/); assert.equal(st3.result_mail_sent_at, undefined);
+await fetch(`${MOCK}/__mode?mail=good&gemini=error`);
+const t4 = (await submitApi({ notifyConsent: true, email: "virtual4@example.com" })).token;
+const st4 = (await dump()).Students.find((x) => x.fields.submission_id === t4).fields;
+assert.equal(st4.ai_status, "실패"); assert.ok(st4.result_mail_sent_at, "AI가 실패해도 결과 메일은 보냄");
+const m4 = (await (await fetch(`${MOCK}/__mails`)).json()).mails.at(-1);
+assert.ok(!m4.text.includes("AI 설명"), "AI 설명 없이 규칙 결과만"); assert.ok(m4.text.includes("부족한 점"));
+await fetch(`${MOCK}/__mode?gemini=good`);
+ok("메일 실패 → mail_error 기록(재발송 없음), Gemini 오류여도 제출·메일은 성공");
 
 // 6) 없는 토큰 / 잘못된 토큰
 await page.goto(`${APP}/result/${"x".repeat(32)}`);

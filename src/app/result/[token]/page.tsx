@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { isSimulated, now } from "@/server/env";
 import { loadStudentResult, type ResultRow } from "@/server/students";
 
+import { RetryExplain } from "./retry-explain";
+
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "판정 결과 · 교환학생 지원 가능 판정",
@@ -100,6 +102,12 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
           ))}
         </div>
 
+        {!(data.aiStatus === "완료" && data.aiSummary) && (
+          <Section icon={Sparkles} title="AI 설명">
+            <p className="mb-3 text-sm text-muted-foreground">설명을 불러오지 못했습니다. 판정 결과는 아래 표를 확인하세요.</p>
+            <RetryExplain token={token} />
+          </Section>
+        )}
         {data.aiStatus === "완료" && data.aiSummary && (
           <Section icon={Sparkles} title="AI 설명">
             <p className="leading-relaxed">{data.aiSummary}</p>
