@@ -2,7 +2,8 @@ import "server-only";
 
 import {
   APPLY_NOTICE,
-  deadlineNotice,
+  deadlineNoticeLines,
+  splitSentences,
   DEADLINES,
   DISCLAIMER,
   DOCUMENT_NOTICE,
@@ -46,36 +47,49 @@ const md = (iso: string) => {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 };
 
-type Block = { title?: string; lines: string[]; strong?: boolean };
+/** items: 굵은 머리줄 + 아래 설명 줄 (대학별 부족한 점처럼 항목이 여러 개일 때) */
+type Item = { head: string; body: string[] };
+type Block = { title?: string; lines: string[]; items?: Item[]; strong?: boolean };
 
 /** 공통 틀: 맨 위 기준일 안내, 맨 아래 지원 안내 + 고정 안내 문구 */
 function layout(heading: string, blocks: Block[], link: string) {
-  const sim = [isSimulated() ? simulationNotice(kstLabel(now())) : "", deadlineNotice()].filter(Boolean).join(" ");
+  const notes = [...(isSimulated() ? [simulationNotice(kstLabel(now()))] : []), ...deadlineNoticeLines()];
   const footer: Block[] = [
-    { title: "지원 안내", lines: [APPLY_NOTICE, DOCUMENT_NOTICE] },
+    { title: "지원 안내", lines: [...splitSentences(APPLY_NOTICE), DOCUMENT_NOTICE] },
     { lines: [DISCLAIMER], strong: true },
   ];
   const all = [...blocks, ...footer];
-  const html = `<!doctype html><html lang="ko"><body style="margin:0;background:#f4f6fb;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1b2236">
+  const html = `<!doctype html><html lang="ko"><body style="margin:0;background:#f4f6fb;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1b2236;word-break:keep-all">
 <div style="max-width:560px;margin:0 auto;padding:24px 16px">
-${sim ? `<p style="font-size:12px;color:#5b6478;margin:0 0 12px">${esc(sim)}</p>` : ""}
+<div style="font-size:12px;line-height:1.6;color:#5b6478;margin:0 0 12px">${notes.map((l) => `<p style="margin:0">※ ${esc(l)}</p>`).join("")}</div>
 <div style="background:#1f3f8f;color:#fff;border-radius:16px;padding:20px 22px">
 <p style="margin:0;font-size:13px;opacity:.8">${esc(RECRUITMENT_NAME)}</p>
 <h1 style="margin:6px 0 0;font-size:20px">${esc(heading)}</h1></div>
 ${all
   .map(
     (b) => `<div style="background:${b.strong ? "#fff6dc" : "#fff"};border-radius:14px;padding:16px 18px;margin-top:12px;font-size:14px;line-height:1.6">
-${b.title ? `<p style="margin:0 0 6px;font-weight:700">${esc(b.title)}</p>` : ""}${b.lines.map((l) => `<p style="margin:0 0 4px${b.strong ? ";font-weight:600" : ""}">${esc(l)}</p>`).join("")}</div>`,
+${b.title ? `<p style="margin:0 0 6px;font-weight:700">${esc(b.title)}</p>` : ""}${(b.items ?? [])
+      .map(
+        (it, i) =>
+          `<div style="${i ? "border-top:1px solid #e6e9f2;padding-top:10px;" : ""}margin-bottom:10px"><p style="margin:0 0 2px;font-weight:600">${esc(it.head)}</p>${it.body.map((l) => `<p style="margin:0;color:#3b4459">${esc(l)}</p>`).join("")}</div>`,
+      )
+      .join("")}${b.lines.map((l) => `<p style="margin:0 0 6px${b.strong ? ";font-weight:600" : ""}">${esc(l)}</p>`).join("")}</div>`,
   )
   .join("\n")}
 <p style="text-align:center;margin:20px 0"><a href="${esc(link)}" style="display:inline-block;background:#1f3f8f;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:700">결과 화면 열기</a></p>
 <p style="font-size:12px;color:#5b6478">이 메일은 판정 결과 메일·마감 리마인더에 동의한 경우에만 보냅니다.</p>
 </div></body></html>`;
   const text = [
-    sim,
+    ...notes.map((l) => `※ ${l}`),
+    "",
     `[${RECRUITMENT_NAME}] ${heading}`,
     "",
-    ...all.flatMap((b) => [...(b.title ? [`■ ${b.title}`] : []), ...b.lines, ""]),
+    ...all.flatMap((b) => [
+      ...(b.title ? [`■ ${b.title}`] : []),
+      ...(b.items ?? []).flatMap((it) => [`· ${it.head}`, ...it.body.map((l) => `  ${l}`)]),
+      ...b.lines,
+      "",
+    ]),
     `결과 화면: ${link}`,
     "",
     "이 메일은 판정 결과 메일·마감 리마인더에 동의한 경우에만 보냅니다.",
@@ -101,11 +115,12 @@ export function resultMail(p: {
   const blocks: Block[] = [
     { title: "판정 요약", lines: [`가능 ${c.가능}곳 · 조건부 ${c.조건부}곳 · 불가 ${c.불가}곳`] },
   ];
-  if (p.aiSummary) blocks.push({ title: "AI 설명", lines: [p.aiSummary, DISCLAIMER] });
+  if (p.aiSummary) blocks.push({ title: "AI 설명", lines: [...splitSentences(p.aiSummary), `※ ${DISCLAIMER}`] });
   if (p.issues.length) {
     blocks.push({
       title: "부족한 점 · 확인할 점",
-      lines: p.issues.slice(0, 6).map((i) => `[${i.verdict}] ${i.name}: ${i.reason}`).concat(p.issues.length > 6 ? [`외 ${p.issues.length - 6}곳은 결과 화면에서 확인하세요.`] : []),
+      lines: p.issues.length > 6 ? [`외 ${p.issues.length - 6}곳은 결과 화면에서 확인하세요.`] : [],
+      items: p.issues.slice(0, 6).map((i) => ({ head: `[${i.verdict}] ${i.name}`, body: splitSentences(i.reason) })),
     });
   }
   if (c.불가 > 0) blocks.push({ title: "다음 모집", lines: [...NEXT_RECRUITMENT] });

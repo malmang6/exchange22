@@ -1,7 +1,7 @@
 import { CalendarClock, FileCheck2, GraduationCap, Plane } from "lucide-react";
 import Link from "next/link";
 
-import { deadlineNotice, DEADLINES, daysUntil, kstLabel, RECRUITMENT_NAME, simulationNotice, SOURCE_NOTICE } from "@/lib/constants";
+import { deadlineNoticeLines, DEADLINES, daysUntil, kstLabel, RECRUITMENT_NAME, simulationNotice, SOURCE_NOTICE } from "@/lib/constants";
 
 /** 상단 브랜드 줄 */
 export function BrandBar() {
@@ -60,7 +60,11 @@ export function Hero({
             서류 제출 마감 {kstLabel(DEADLINES.documents, true)}
           </span>
         </div>
-        <p className="text-xs leading-relaxed text-white/75">{deadlineNotice()}</p>
+        <ul className="flex flex-col gap-0.5 text-xs leading-relaxed text-white/75">
+          {deadlineNoticeLines().map((l) => (
+            <li key={l}>※ {l}</li>
+          ))}
+        </ul>
       </div>
     </section>
   );

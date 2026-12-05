@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 
 import { Disclaimer } from "@/components/disclaimer";
 import { BrandBar, Hero, SiteFooter } from "@/components/site-header";
-import { APPLY_NOTICE, CLOSED_NOTICE, COMMON_NOTES, DEADLINES, DOCUMENT_NOTICE, kstLabel, NEXT_RECRUITMENT } from "@/lib/constants";
+import { splitSentences, APPLY_NOTICE, CLOSED_NOTICE, COMMON_NOTES, DEADLINES, DOCUMENT_NOTICE, kstLabel, NEXT_RECRUITMENT } from "@/lib/constants";
 import type { Verdict } from "@/lib/judge";
 import { cn } from "@/lib/utils";
 import { isSimulated, now } from "@/server/env";
@@ -110,7 +110,11 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
         )}
         {data.aiStatus === "완료" && data.aiSummary && (
           <Section icon={Sparkles} title="AI 설명">
-            <p className="leading-relaxed">{data.aiSummary}</p>
+            <div className="flex flex-col gap-1.5 leading-relaxed">
+              {splitSentences(data.aiSummary).map((l, i) => (
+                <p key={i}>{l}</p>
+              ))}
+            </div>
             {data.aiSteps.length > 0 && (
               <ol className="mt-4 flex flex-col gap-2">
                 {data.aiSteps.map((s, i) => (

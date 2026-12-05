@@ -58,8 +58,20 @@ export const DEADLINES = {
   documents: "2027-02-02T18:00:00+09:00",
 } as const;
 
-export const deadlineNotice = () =>
-  `마감일(${kstLabel(DEADLINES.online)})은 서비스 운영을 위해 임의로 정한 날짜입니다(요강의 공식 마감: ${kstLabel(OFFICIAL_DEADLINES.online)}). 대학 리스트·자격기준은 2027-1 정규 1차 공식 자료입니다.`;
+/** 임의 마감일 안내 (줄 단위로 표시) */
+export const deadlineNoticeLines = () => [
+  `마감일(${kstLabel(DEADLINES.online)})은 서비스 운영을 위해 임의로 정한 날짜입니다.`,
+  `요강의 공식 마감: ${kstLabel(OFFICIAL_DEADLINES.online)}`,
+  "대학 리스트·자격기준은 2027-1 정규 1차 공식 자료입니다.",
+];
+
+/** 문장 끝(다. 요.)에서 나눠 한 줄에 한 문장씩 보여 주기 위한 함수. 날짜의 마침표는 나누지 않는다. */
+export function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[다요]\.)\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
 
 /** 어학 성적 인정 시작일 (요강 4) */
 export const SCORE_VALID_FROM = "2024-11-01";
