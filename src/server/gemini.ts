@@ -25,7 +25,7 @@ export async function generateJson(opts: {
   /** 이 시간(밀리초)이 지나면 기다리지 않고 실패로 끝낸다 */
   timeoutMs?: number;
   /** 생각 단계. 칸 정리·문장 쓰기라 깊은 생각이 필요 없다(기본 low). */
-  thinkingLevel?: "minimal" | "low";
+  thinkingLevel?: "low" | "medium" | "high";
 }): Promise<unknown> {
   const url = `${env.geminiApiUrl()}/v1beta/models/${encodeURIComponent(env.geminiModel())}:generateContent`;
   const started = Date.now();

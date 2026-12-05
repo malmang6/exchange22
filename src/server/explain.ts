@@ -102,7 +102,7 @@ export async function explain(req: ExplainRequest, timeoutMs: number): Promise<{
       schema: EXPLAIN_GEMINI_SCHEMA,
       temperature: 0.2,
       timeoutMs,
-      thinkingLevel: "minimal",
+      thinkingLevel: "low", // gemini-3.8-flash는 minimal을 지원하지 않음(400, 12-05 실배포 확인)
     });
     const c = checkExplanation(req, raw);
     if (c.value) return { ok: true, value: c.value };
