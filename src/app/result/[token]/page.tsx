@@ -1,23 +1,11 @@
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, CircleSlash, ExternalLink, Lightbulb, ListChecks, Minus, Sparkles, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { SiteHeader } from "@/components/site-header";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  APPLY_NOTICE,
-  CLOSED_NOTICE,
-  COMMON_NOTES,
-  DEADLINES,
-  DISCLAIMER,
-  DOCUMENT_NOTICE,
-  kstLabel,
-  NEXT_RECRUITMENT,
-  SOURCE_NOTICE,
-} from "@/lib/constants";
+import { Disclaimer } from "@/components/disclaimer";
+import { BrandBar, Hero, SiteFooter } from "@/components/site-header";
+import { APPLY_NOTICE, CLOSED_NOTICE, COMMON_NOTES, DEADLINES, DOCUMENT_NOTICE, kstLabel, NEXT_RECRUITMENT } from "@/lib/constants";
 import type { Verdict } from "@/lib/judge";
 import { cn } from "@/lib/utils";
 import { isSimulated, now } from "@/server/env";
@@ -30,27 +18,46 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-const VERDICT_STYLE: Record<Verdict, string> = {
-  가능: "bg-green-600 text-white",
-  조건부: "bg-amber-400 text-black",
-  불가: "bg-red-600 text-white",
+const V: Record<Verdict, { pill: string; tile: string; bar: string; desc: string }> = {
+  가능: { pill: "bg-ok text-white", tile: "bg-ok-soft text-ok", bar: "before:bg-ok", desc: "확인한 기준을 모두 충족" },
+  조건부: { pill: "bg-warn text-black", tile: "bg-warn-soft text-[oklch(0.5_0.12_70)] dark:text-warn", bar: "before:bg-warn", desc: "보완하거나 확인이 필요" },
+  불가: { pill: "bg-bad text-white", tile: "bg-bad-soft text-bad", bar: "before:bg-bad", desc: "이번 모집에서는 어려움" },
 };
 
 const RULE_LABELS: [keyof ResultRow["rules"], string][] = [
-  ["rule1_probation", "① 학사경고"],
-  ["rule2_gpa", "② 학점"],
-  ["rule3_semesters", "③ 이수 학기"],
-  ["rule4_language", "④ 어학"],
-  ["rule5_major", "⑤ 전공매칭"],
+  ["rule1_probation", "학사경고"],
+  ["rule2_gpa", "학점"],
+  ["rule3_semesters", "이수 학기"],
+  ["rule4_language", "어학"],
+  ["rule5_major", "전공매칭"],
 ];
 
-function DisclaimerBox({ className }: { className?: string }) {
+function RuleChip({ label, value }: { label: string; value: string }) {
+  const style =
+    value === "통과"
+      ? { c: "bg-ok-soft text-ok", I: Check }
+      : value === "불가"
+        ? { c: "bg-bad-soft text-bad", I: X }
+        : value === "조건부"
+          ? { c: "bg-warn-soft text-[oklch(0.5_0.12_70)] dark:text-warn", I: AlertTriangle }
+          : { c: "bg-muted text-muted-foreground", I: Minus };
   return (
-    <Alert className={cn("border-amber-400 bg-amber-50 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100", className)}>
-      <Info />
-      <AlertTitle>안내</AlertTitle>
-      <AlertDescription className="text-inherit">{DISCLAIMER}</AlertDescription>
-    </Alert>
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium", style.c)}>
+      <style.I className="size-3" />
+      {label} {value === "해당없음" ? "기준 없음" : value}
+    </span>
+  );
+}
+
+function Section({ icon: I, title, children, className }: { icon: typeof Check; title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={cn("rounded-2xl border bg-card p-5 shadow-sm sm:p-6", className)}>
+      <h2 className="mb-3 flex items-center gap-2 font-semibold">
+        <I className="size-4.5 text-primary" />
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }
 
@@ -66,195 +73,202 @@ export default async function ResultPage({ params }: { params: Promise<{ token: 
   const gpaFail = data.rows.some((r) => r.rules.rule2_gpa === "불가");
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-8">
-      <DisclaimerBox />
-      <SiteHeader nowIso={nowDate.toISOString()} simulated={isSimulated()} />
-      {closed && (
-        <Alert variant="destructive">
-          <AlertTitle>마감</AlertTitle>
-          <AlertDescription>{CLOSED_NOTICE}</AlertDescription>
-        </Alert>
-      )}
+    <>
+      <BrandBar />
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:py-8">
+        <Disclaimer />
+        <Hero nowIso={nowDate.toISOString()} simulated={isSimulated()} title="판정 결과">
+          <p className="text-sm text-white/80">
+            희망 국가 {data.countries.join(", ")} · {data.rows.length}개 대학 판정
+            {data.submittedAt && ` · ${kstLabel(data.submittedAt, true)} 제출`}
+          </p>
+        </Hero>
 
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">판정 결과</h1>
-        <p className="text-sm text-muted-foreground">
-          희망 국가: {data.countries.join(", ")} · 판정 {data.rows.length}개 대학
-          {data.submittedAt && ` · 제출 ${kstLabel(data.submittedAt, true)}`}
-        </p>
-      </div>
+        {closed && (
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad">
+            {CLOSED_NOTICE}
+          </p>
+        )}
 
-      <div className="grid grid-cols-3 gap-3" data-testid="summary">
-        {(["가능", "조건부", "불가"] as Verdict[]).map((v) => (
-          <Card key={v} className="gap-1 py-4 text-center">
-            <CardContent className="px-2">
-              <Badge className={VERDICT_STYLE[v]}>{v}</Badge>
-              <p className="mt-2 text-2xl font-bold">{data.counts[v]}곳</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+        <div className="grid grid-cols-3 gap-3" data-testid="summary">
+          {(["가능", "조건부", "불가"] as Verdict[]).map((v) => (
+            <div key={v} className={cn("flex flex-col items-center gap-0.5 rounded-2xl px-2 py-4 text-center", V[v].tile)}>
+              <span className="text-sm font-semibold">{v}</span>
+              <span className="text-3xl font-bold tabular-nums">{data.counts[v]}곳</span>
+              <span className="hidden text-xs opacity-80 sm:block">{V[v].desc}</span>
+            </div>
+          ))}
+        </div>
 
-      {data.aiStatus === "완료" && data.aiSummary && (
-        <Card>
-          <CardHeader>
-            <CardTitle>AI 설명</CardTitle>
-            <CardDescription>아래 판정 결과를 바탕으로 AI가 쓴 요약입니다. 판정은 규칙이 정했고 AI는 바꾸지 않았습니다.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+        {data.aiStatus === "완료" && data.aiSummary && (
+          <Section icon={Sparkles} title="AI 설명">
             <p className="leading-relaxed">{data.aiSummary}</p>
             {data.aiSteps.length > 0 && (
-              <ol className="list-decimal space-y-1 pl-5 text-sm">
+              <ol className="mt-4 flex flex-col gap-2">
                 {data.aiSteps.map((s, i) => (
-                  <li key={i}>{s}</li>
+                  <li key={i} className="flex gap-3 text-sm">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{i + 1}</span>
+                    <span className="pt-0.5">{s}</span>
+                  </li>
                 ))}
               </ol>
             )}
-            <DisclaimerBox />
-          </CardContent>
-        </Card>
-      )}
+            <p className="mt-3 text-xs text-muted-foreground">판정은 규칙이 정했고 AI는 판정을 바꾸지 않았습니다.</p>
+            <Disclaimer compact className="mt-3" />
+          </Section>
+        )}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">대학별 결과</h2>
-        {data.rows.length === 0 && <p className="text-sm text-muted-foreground">판정한 대학이 없습니다.</p>}
-        {data.rows.map((r, i) => (
-          <ResultCard key={i} r={r} />
-        ))}
-      </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <ListChecks className="size-5 text-primary" /> 대학별 결과
+          </h2>
+          {data.rows.length === 0 && <p className="text-sm text-muted-foreground">판정한 대학이 없습니다.</p>}
+          {data.rows.map((r, i) => (
+            <ResultCard key={i} r={r} />
+          ))}
+        </section>
 
-      {anyFail && (
-        <Card>
-          <CardHeader>
-            <CardTitle>대안</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            {gpaFail && (
+        {anyFail && (
+          <Section icon={Lightbulb} title="대안">
+            <div className="flex flex-col gap-4 text-sm">
+              {gpaFail && (
+                <div>
+                  <p className="mb-2 font-medium">학점 기준이 맞는 대학 (공개된 전체 대학 중)</p>
+                  {altLines.length ? (
+                    <ul className="flex flex-col gap-2">
+                      {altLines.map((l) => (
+                        <li key={l} className="rounded-xl bg-muted px-3 py-2">
+                          {l.slice(2)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted-foreground">학점 기준이 맞는 공개 대학이 없습니다.</p>
+                  )}
+                </div>
+              )}
               <div>
-                <p className="font-medium">학점 기준이 맞는 대학 (공개된 전체 대학 중)</p>
-                {altLines.length ? (
-                  <ul className="mt-1 list-disc space-y-1 pl-5">
-                    {altLines.map((l) => (
-                      <li key={l}>{l.slice(2)}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-muted-foreground">학점 기준이 맞는 공개 대학이 없습니다.</p>
-                )}
+                <p className="mb-2 font-medium">다음 모집</p>
+                <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                  {NEXT_RECRUITMENT.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
               </div>
-            )}
-            <div>
-              <p className="font-medium">다음 모집</p>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {NEXT_RECRUITMENT.map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
-              </ul>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </Section>
+        )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>지원 안내</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2 text-sm">
-          <p className="font-medium">{APPLY_NOTICE}</p>
-          <p>{DOCUMENT_NOTICE}</p>
-          <p className="text-muted-foreground">
-            1차 온라인 지원 마감 {kstLabel(DEADLINES.online, true)} · 서류 제출 마감 {kstLabel(DEADLINES.documents, true)}
-          </p>
-        </CardContent>
-      </Card>
+        <section className="rounded-2xl bg-secondary p-5 sm:p-6">
+          <h2 className="mb-2 flex items-center gap-2 font-semibold text-secondary-foreground">
+            <ExternalLink className="size-4.5" /> 지원은 직접 해야 해요
+          </h2>
+          <div className="flex flex-col gap-2 text-sm">
+            <p className="font-medium">{APPLY_NOTICE}</p>
+            <p>{DOCUMENT_NOTICE}</p>
+            <p className="text-muted-foreground">
+              1차 온라인 지원 마감 {kstLabel(DEADLINES.online, true)} · 서류 제출 마감 {kstLabel(DEADLINES.documents, true)}
+            </p>
+          </div>
+        </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>공통 유의사항</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="list-decimal space-y-1 pl-5 text-sm">
+        <details className="group rounded-2xl border bg-card p-5 shadow-sm sm:p-6" open>
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
+            <CircleSlash className="size-4.5 text-primary" /> 공통 유의사항
+            <ChevronDown className="ml-auto size-4 transition group-open:rotate-180" />
+          </summary>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
             {COMMON_NOTES.map((n) => (
               <li key={n}>{n}</li>
             ))}
           </ol>
-        </CardContent>
-      </Card>
+        </details>
 
-      <DisclaimerBox />
-      <p className="text-xs text-muted-foreground">{SOURCE_NOTICE}</p>
-      <Link href="/" className="text-sm underline">
-        다시 입력하기
-      </Link>
-    </main>
+        <Disclaimer />
+        <Link href="/" className="flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
+          <ArrowLeft className="size-4" /> 다시 입력하기
+        </Link>
+      </main>
+      <SiteFooter />
+    </>
   );
 }
 
 function ResultCard({ r }: { r: ResultRow }) {
   const u = r.university;
-  const ruleReasons = r.reasons;
   return (
-    <Card className="gap-2 py-4" data-testid="result-card">
-      <CardContent className="flex flex-col gap-2 px-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className={VERDICT_STYLE[r.verdict]}>{r.verdict}</Badge>
-          <h3 className="font-semibold">{u?.name ?? "(삭제된 대학)"}</h3>
+    <article
+      data-testid="result-card"
+      className={cn(
+        "relative overflow-hidden rounded-2xl border bg-card p-5 pl-6 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1.5",
+        V[r.verdict].bar,
+      )}
+    >
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", V[r.verdict].pill)}>{r.verdict}</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold leading-6">{u?.name ?? "(삭제된 대학)"}</h3>
           {u && (
-            <span className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {u.country} · {u.language} · {u.programType || "구분 없음"} · 선발 {u.quota}명
-            </span>
-          )}
-          {u?.memo && (
-            <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="size-3" /> 원문 확인 필요
-            </span>
+              {u.nameEn && <span className="hidden sm:inline"> · {u.nameEn}</span>}
+            </p>
           )}
         </div>
-        {ruleReasons.length > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {ruleReasons.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">입력한 정보로 확인한 자격기준을 모두 충족합니다.</p>
+        {u?.memo && (
+          <span className="flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-xs font-medium text-[oklch(0.5_0.12_70)] dark:text-warn">
+            <AlertTriangle className="size-3" /> 원문 확인 필요
+          </span>
         )}
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">자세히 (규칙별 결과 · 부족한 점 · 원문)</summary>
-          <div className="mt-2 flex flex-col gap-3">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-              {RULE_LABELS.map(([k, label]) => (
-                <div key={k} className="contents">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd>{r.rules[k]}</dd>
-                </div>
-              ))}
-              <dt className="text-muted-foreground">영역별 조건</dt>
-              <dd>{r.sectionCondition ? "있음 (원문 확인)" : "없음"}</dd>
-            </dl>
-            {r.gaps.length > 0 && (
-              <div>
-                <p className="font-medium">부족한 점 · 안내</p>
-                <ul className="list-disc space-y-1 pl-5">
-                  {r.gaps.map((g, i) => (
-                    <li key={i}>{g}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div>
-              <p className="font-medium">자격기준 원문</p>
-              <pre className="mt-1 whitespace-pre-wrap rounded-md bg-muted p-2 font-sans text-xs">{r.criteriaRaw || "(비어 있음)"}</pre>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {RULE_LABELS.map(([k, label]) => (
+          <RuleChip key={k} label={label} value={r.rules[k]} />
+        ))}
+        {r.sectionCondition && <RuleChip label="영역별 조건" value="조건부" />}
+      </div>
+
+      {r.reasons.length > 0 ? (
+        <ul className="mt-3 flex flex-col gap-1.5 text-sm">
+          {r.reasons.map((x, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+              {x}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">입력한 정보로 확인한 자격기준을 모두 충족합니다.</p>
+      )}
+
+      <details className="group mt-3 text-sm">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 font-medium text-primary">
+          자세히 보기 <ChevronDown className="size-4 transition group-open:rotate-180" />
+        </summary>
+        <div className="mt-3 flex flex-col gap-3">
+          {r.gaps.length > 0 && (
+            <div className="rounded-xl bg-muted p-3">
+              <p className="mb-1 font-medium">부족한 점 · 안내</p>
+              <ul className="list-disc space-y-1 pl-5">
+                {r.gaps.map((g, i) => (
+                  <li key={i}>{g}</li>
+                ))}
+              </ul>
             </div>
-            {u?.detailsRaw && (
-              <div>
-                <p className="font-medium">세부사항 원문</p>
-                <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-2 font-sans text-xs">{u.detailsRaw}</pre>
-              </div>
-            )}
+          )}
+          <div>
+            <p className="mb-1 font-medium">자격기준 원문</p>
+            <pre className="whitespace-pre-wrap rounded-xl border bg-background p-3 font-sans text-xs leading-relaxed">{r.criteriaRaw || "(비어 있음)"}</pre>
           </div>
-        </details>
-      </CardContent>
-    </Card>
+          {u?.detailsRaw && (
+            <div>
+              <p className="mb-1 font-medium">세부사항 원문</p>
+              <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-xl border bg-background p-3 font-sans text-xs leading-relaxed">{u.detailsRaw}</pre>
+            </div>
+          )}
+        </div>
+      </details>
+    </article>
   );
 }

@@ -47,7 +47,7 @@ await page.getByText("가상국A").waitFor();
 const countryLabels = (await page.locator("label:has(input[type=checkbox])").allInnerTexts()).map((t) => t.split(/\s/)[0]);
 assert.deepEqual(countryLabels.filter((t) => t.startsWith("가상국")), ["가상국A", "가상국C", "가상국H"], "공개한 국가만");
 await page.getByText("이 서비스는 2027-1 1차 모집 기간을 가정해 운영 중입니다. (기준일: 2026. 7. 17.)").waitFor();
-await page.getByText("(D-9)").waitFor();
+await page.getByText("D-9", { exact: true }).waitFor();
 ok("입력 화면: 공개 국가만, 기준일 안내, 마감 D-9");
 
 // 3) 입력 검사
@@ -56,12 +56,12 @@ await page.getByRole("alert").filter({ hasText: "학과를 입력하세요." }).
 await page.getByLabel("학과").fill("가상경영학과");
 await page.getByLabel("이수 학기").fill("6");
 await page.getByLabel("전체 평점평균 (4.5 만점)").fill("3.2");
-await page.getByLabel("없음").check();
+await page.locator("label", { hasText: /^없음$/ }).click(); // 숨긴 라디오 대신 보이는 칸을 누른다
 await page.getByRole("button", { name: "어학 성적 추가" }).click();
 await page.getByLabel("점수 1").fill("130");
 await page.getByLabel("응시일 1").fill("2026-03-01");
-await page.locator("label", { hasText: "가상국A" }).locator("input").check();
-await page.locator("label", { hasText: "가상국H" }).locator("input").check();
+await page.locator("label", { hasText: "가상국A" }).click();
+await page.locator("label", { hasText: "가상국H" }).click();
 await page.getByLabel("메일 주소").fill("virtual.student@example.com");
 await page.getByRole("button", { name: /판정 받기|다시 시도/ }).click();
 await page.getByRole("alert").filter({ hasText: "점수 형식이 맞지 않습니다" }).waitFor();
@@ -80,7 +80,7 @@ ok("제출 → 결과 주소(32자 토큰)로 이동");
 // 4) 결과 화면
 await page.getByRole("heading", { name: "판정 결과" }).waitFor();
 const summary = await page.getByTestId("summary").innerText();
-assert.match(summary.replace(/\s+/g, " "), /가능 1곳 조건부 1곳 불가 2곳/);
+assert.match(summary.replace(/\s+/g, " "), /가능 1곳.*조건부 1곳.*불가 2곳/);
 const cards = page.getByTestId("result-card");
 assert.equal(await cards.count(), 4);
 const card = (n) => cards.filter({ hasText: n });
