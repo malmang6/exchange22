@@ -47,26 +47,26 @@ r = await fetch(`${APP}/api/cron/reminders`, { headers: { Authorization: "Bearer
 assert.equal(r.status, 200);
 const rep0 = await r.json();
 assert.equal(rep0.daysLeft, 9); assert.equal(rep0.kind, null); assert.equal(rep0.reminders.sent, 0);
-ok("Cron: 비밀값 없으면 401, 맞으면 실행. 기준일(7/17)은 D-9라 리마인더 없음");
+ok("Cron: 비밀값 없으면 401, 맞으면 실행. 기준일(1/23)은 D-9라 리마인더 없음");
 
 // D-7
-let rep = await run("2026-07-19");
+let rep = await run("2027-01-25");
 assert.equal(rep.kind, "d7"); assert.equal(rep.reminders.sent, 1);
 let box = await mails();
 const d7 = box.at(-1);
 assert.deepEqual(d7.to, ["yes@example.com"]); assert.match(d7.subject, /마감 7일 전/);
 for (const t of ["스마트학생지원시스템", "AI 판정은 참고용입니다", "소속 단과대학 행정실", "/result/"]) assert.ok(d7.text.includes(t), t);
-rep = await run("2026-07-19");
+rep = await run("2027-01-25");
 assert.equal(rep.reminders.sent, 0); assert.equal((await mails()).length, box.length);
 ok("D-7: 동의·오류 없는 학생 1명만, 같은 날 다시 실행해도 중복 없음");
 
-rep = await run("2026-07-20");
+rep = await run("2027-01-26");
 assert.equal(rep.kind, null); assert.equal(rep.reminders.sent, 0);
-rep = await run("2026-07-25");
+rep = await run("2027-01-31");
 assert.equal(rep.kind, "d1"); assert.equal(rep.reminders.sent, 1); assert.match((await mails()).at(-1).subject, /마감 1일 전/);
-rep = await run("2026-07-25");
+rep = await run("2027-01-31");
 assert.equal(rep.reminders.sent, 0);
-rep = await run("2026-07-27");
+rep = await run("2027-02-02");
 assert.equal(rep.kind, null); assert.match(rep.note, /마감되어/);
 ok("D-1 1통(중복 없음), 리마인더 날 아님·마감 후에는 보내지 않음");
 
@@ -88,10 +88,10 @@ await fetch(`${MOCK}/v0/appTEST00000000000/Students`, {
   headers: { Authorization: "Bearer test-airtable-token", "Content-Type": "application/json" },
   body: JSON.stringify({ records: [{ fields: { submission_id: "N".repeat(32), submitted_at: new Date().toISOString(), email: "fresh@example.com", notify_consent: true } }] }),
 });
-rep = await run("2026-07-20");
+rep = await run("2027-01-26");
 assert.equal(rep.resultMails.sent, 1);
 assert.deepEqual((await mails()).at(-1).to, ["missed@example.com"]);
-rep = await run("2026-07-20");
+rep = await run("2027-01-26");
 assert.equal(rep.resultMails.sent, 0);
 ok("보완: 10분 지난 미발송 학생에게 결과 메일 1통, 방금 제출한 학생은 기다림, 다시 실행해도 중복 없음");
 

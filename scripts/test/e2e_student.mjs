@@ -46,7 +46,7 @@ await page.goto(APP);
 await page.getByText("가상국A").waitFor();
 const countryLabels = (await page.locator("label:has(input[type=checkbox])").allInnerTexts()).map((t) => t.split(/\s/)[0]);
 assert.deepEqual(countryLabels.filter((t) => t.startsWith("가상국")), ["가상국A", "가상국C", "가상국H"], "공개한 국가만");
-await page.getByText("이 서비스는 2027-1 1차 모집 기간을 가정해 운영 중입니다. (기준일: 2026. 7. 17.)").waitFor();
+await page.getByText("테스트용 기준 시각으로 운영 중입니다. (기준일: 2027. 1. 23.)").waitFor();
 await page.getByText("D-9", { exact: true }).waitFor();
 ok("입력 화면: 공개 국가만, 기준일 안내, 마감 D-9");
 
@@ -67,9 +67,9 @@ await page.getByRole("button", { name: /판정 받기|다시 시도/ }).click();
 await page.getByRole("alert").filter({ hasText: "점수 형식이 맞지 않습니다" }).waitFor();
 ok("입력 검사: 빈 학과, 범위 밖 점수 거부");
 await page.getByLabel("점수 1").fill("85");
-await page.getByLabel("응시일 1").fill("2026-08-01");
+await page.getByLabel("응시일 1").fill("2027-03-01");
 await page.getByRole("button", { name: /판정 받기|다시 시도/ }).click();
-await page.getByRole("alert").filter({ hasText: "기준일(2026-07-17) 이전" }).waitFor();
+await page.getByRole("alert").filter({ hasText: "기준일(2027-01-23) 이전" }).waitFor();
 ok("미래 응시일 거부");
 await page.getByLabel("응시일 1").fill("2026-03-01");
 await page.getByLabel(/판정 결과 메일과/).check();
@@ -125,8 +125,8 @@ let box = await (await fetch(`${MOCK}/__mails`)).json();
 assert.equal(box.mails.length, 1);
 const mail = box.mails[0];
 assert.deepEqual(mail.to, ["virtual.student@example.com"]);
-assert.match(mail.subject, /결과 요약: 가능 1곳 · 1차 지원 마감 7\/26/);
-for (const t of ["가능 1곳 · 조건부 1곳 · 불가 2곳", "스마트학생지원시스템(onestop.pusan.ac.kr)", "AI 판정은 참고용입니다", "소속 단과대학 행정실", `https://exchange22.vercel.app/result/${st1.submission_id}`, "기준일: 2026. 7. 17.", "2027학년도 2학기"])
+assert.match(mail.subject, /결과 요약: 가능 1곳 · 1차 지원 마감 2\/1/);
+for (const t of ["가능 1곳 · 조건부 1곳 · 불가 2곳", "스마트학생지원시스템(onestop.pusan.ac.kr)", "AI 판정은 참고용입니다", "소속 단과대학 행정실", `https://exchange22.vercel.app/result/${st1.submission_id}`, "기준일: 2027. 1. 23.", "임의로 정한 날짜", "2027학년도 2학기"])
   assert.ok(mail.text.includes(t) && mail.html.includes(t.replace("&", "&amp;")), `메일에 '${t}'`);
 assert.equal(mail.key, `${st1.submission_id}-result`);
 const sentReq = JSON.stringify(box.explainRequests[0]);

@@ -9,7 +9,7 @@ export const DOCUMENT_NOTICE =
   "온라인 지원 후 서류는 기간 안에 소속 단과대학 행정실에 제출해야 하며, 서류가 하나라도 빠지면 불합격 처리됩니다.";
 
 export const simulationNotice = (dateLabel: string) =>
-  `이 서비스는 2027-1 1차 모집 기간을 가정해 운영 중입니다. (기준일: ${dateLabel})`;
+  `테스트용 기준 시각으로 운영 중입니다. (기준일: ${dateLabel})`;
 
 export const SOURCE_NOTICE =
   "판정 근거: 국제처 「2027학년도 1학기 정규학기 해외파견 프로그램 1차 선발 요강」, 교환지 리스트(정규 1차), 「전공매칭 안내」";
@@ -40,12 +40,26 @@ export const NEXT_RECRUITMENT = [
 
 export const RECRUITMENT_NAME = "2027학년도 1학기 정규학기 해외파견 1차 선발";
 
-/** 공식 일정 (요강 p.1). 바꾸지 않는다. */
-export const DEADLINES = {
+/** 요강 p.1의 공식 일정 (참고용으로만 보관) */
+export const OFFICIAL_DEADLINES = {
   onlineOpen: "2026-07-17T09:00:00+09:00",
   online: "2026-07-26T18:00:00+09:00",
   documents: "2026-07-27T18:00:00+09:00",
 } as const;
+
+/**
+ * 서비스 운영용 마감 (결정 D6). 공식 마감은 이미 지났으므로 사이트를 실제 날짜로 돌릴 수 있도록
+ * 임의로 2027. 2. 1.로 정했다. 대학 리스트·자격기준은 2027-1 정규 1차 공식 자료를 그대로 쓴다.
+ * 2027-2 선발 안내가 나오면 관리자가 새 엑셀을 올리고 이 값을 새 일정으로 바꾼다.
+ */
+export const DEADLINES = {
+  onlineOpen: OFFICIAL_DEADLINES.onlineOpen,
+  online: "2027-02-01T18:00:00+09:00",
+  documents: "2027-02-02T18:00:00+09:00",
+} as const;
+
+export const deadlineNotice = () =>
+  `마감일(${kstLabel(DEADLINES.online)})은 서비스 운영을 위해 임의로 정한 날짜입니다(요강의 공식 마감: ${kstLabel(OFFICIAL_DEADLINES.online)}). 대학 리스트·자격기준은 2027-1 정규 1차 공식 자료입니다.`;
 
 /** 어학 성적 인정 시작일 (요강 4) */
 export const SCORE_VALID_FROM = "2024-11-01";

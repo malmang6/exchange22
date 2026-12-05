@@ -84,11 +84,11 @@ export function StudentsTab({ onAuthError }: { onAuthError: (e: unknown) => void
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Input type="date" className="w-auto" aria-label="기준일" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
-            <Button variant="outline" size="sm" onClick={() => setAsOf("2026-07-19")}>
-              D-7 (7/19)
+            <Button variant="outline" size="sm" onClick={() => setAsOf("2027-01-25")}>
+              D-7 (1/25)
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setAsOf("2026-07-25")}>
-              D-1 (7/25)
+            <Button variant="outline" size="sm" onClick={() => setAsOf("2027-01-31")}>
+              D-1 (1/31)
             </Button>
             <Button onClick={run} disabled={running}>
               {running ? <Loader2 className="animate-spin" /> : <BellRing />} 실행

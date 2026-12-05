@@ -20,11 +20,11 @@ assert.ok(checkExplanation(ex.request, { summary: ex.expected_good.summary, step
 const req = buildExplainRequest(
   [{ name: "A", country: "X", verdict: "불가", reasons: ["r"] }, ...Array.from({ length: 8 }, (_, i) => ({ name: `B${i}`, country: "X", verdict: "가능" as const, reasons: [] }))],
   [],
-  new Date("2026-07-17T00:00:00Z"),
+  new Date("2027-01-23T00:00:00Z"),
 );
 assert.deepEqual(req.counts, { 가능: 8, 조건부: 0, 불가: 1 });
 assert.equal(req.results.length, 6, "판정별 최대 5개");
 assert.equal(req.results[0].verdict, "불가", "불가 먼저");
-assert.equal(req.schedule.onlineDeadline, "2026. 7. 26.(일) 18:00");
+assert.equal(req.schedule.onlineDeadline, "2027. 2. 1.(월) 18:00");
 assert.ok(!JSON.stringify(req).includes("@"), "개인정보 없음");
 console.log("✔ 요청 만들기: 판정 수, 판정별 5개, 마감 표기, 개인정보 없음");

@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   APPLY_NOTICE,
+  deadlineNotice,
   DEADLINES,
   DISCLAIMER,
   DOCUMENT_NOTICE,
@@ -49,7 +50,7 @@ type Block = { title?: string; lines: string[]; strong?: boolean };
 
 /** 공통 틀: 맨 위 기준일 안내, 맨 아래 지원 안내 + 고정 안내 문구 */
 function layout(heading: string, blocks: Block[], link: string) {
-  const sim = isSimulated() ? simulationNotice(kstLabel(now())) : "";
+  const sim = [isSimulated() ? simulationNotice(kstLabel(now())) : "", deadlineNotice()].filter(Boolean).join(" ");
   const footer: Block[] = [
     { title: "지원 안내", lines: [APPLY_NOTICE, DOCUMENT_NOTICE] },
     { lines: [DISCLAIMER], strong: true },

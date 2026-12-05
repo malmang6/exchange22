@@ -51,7 +51,7 @@ const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 function deadlineLabel(iso: string) {
   const d = new Date(Date.parse(iso) + 9 * 3600_000);
   const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-  return `${kstLabel(iso)}(${WEEKDAY[d.getUTCDay()]}) ${hm}`; // 예: 2026. 7. 26.(일) 18:00
+  return `${kstLabel(iso)}(${WEEKDAY[d.getUTCDay()]}) ${hm}`; // 예: 2027. 2. 1.(월) 18:00
 }
 
 /** 학생 개인정보(메일·학과)는 넣지 않는다. 판정 결과와 이유만. */
@@ -89,7 +89,7 @@ export function checkExplanation(req: ExplainRequest, raw: unknown): { value?: E
   for (const k of ["가능", "조건부", "불가"] as Verdict[]) {
     if (!new RegExp(`${k}\\s*${req.counts[k]}\\s*곳`).test(summary)) errors.push(`판정 수 '${k} ${req.counts[k]}곳' 누락·변경`);
   }
-  const m = req.schedule.onlineDeadline.match(/(\d+)\.\s*(\d+)\./);
+  const m = req.schedule.onlineDeadline.match(/\d{4}\.\s*(\d+)\.\s*(\d+)\./); // 월·일만 확인
   if (m && !(summary.includes(`${m[1]}. ${m[2]}.`) || summary.includes(`${m[1]}월 ${m[2]}일`))) errors.push("마감일 누락");
   return errors.length ? { errors } : { value: parsed.data, errors };
 }
