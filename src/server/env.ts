@@ -1,0 +1,29 @@
+import "server-only";
+
+// 서버 전용 환경변수. 화면 코드에서 불러오면 빌드가 실패한다(server-only).
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`환경변수 ${name} 가 없습니다. .env.local 과 Vercel 두 곳을 확인하세요.`);
+  return v;
+}
+
+export const env = {
+  airtableToken: () => required("AIRTABLE_TOKEN"),
+  airtableBaseId: () => required("AIRTABLE_BASE_ID"),
+  geminiKey: () => required("GEMINI_API_KEY"),
+  geminiModel: () => required("GEMINI_MODEL").replace(/^models\//, ""),
+  adminToken: () => required("ADMIN_TOKEN"),
+  // 시험용으로만 바꾼다(가짜 서버). 운영에서는 비워 둔다.
+  airtableApiUrl: () => process.env.AIRTABLE_API_URL || "https://api.airtable.com",
+  geminiApiUrl: () => process.env.GEMINI_API_URL || "https://generativelanguage.googleapis.com",
+};
+
+/** 서비스 기준 시각. SIMULATED_NOW가 있으면 그 값(모집 당시로 임의 설정), 없으면 실제 시각. */
+export function now(): Date {
+  const s = process.env.SIMULATED_NOW;
+  if (s) {
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  return new Date();
+}
