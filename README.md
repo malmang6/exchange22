@@ -34,7 +34,7 @@
 
 ## 기술 구성
 
-Next.js 15 (App Router) · React 19 · Tailwind CSS 4 · shadcn/ui · Airtable · Gemini · Resend · Vercel (GitHub 자동 배포, Cron)
+Next.js 15 (App Router) · React 19 · Tailwind CSS 4 · shadcn/ui · Airtable · Gemini · Gmail(SMTP, 결정 D7; Resend 대체 가능) · Vercel (GitHub 자동 배포, Cron)
 
 ## 내 컴퓨터에서 실행
 
@@ -51,6 +51,7 @@ npm run dev                  # http://localhost:3000
 ```bash
 npx tsx scripts/test/judge.test.ts                                   # 판정 규칙 20개 사례
 node --conditions=react-server --import tsx scripts/test/explain.test.ts  # AI 설명 검사
+node --conditions=react-server --import tsx scripts/test/smtp.test.ts     # Gmail 발송 (가짜 SMTP)
 
 # 화면 테스트: 가짜 서버용 환경변수를 넣고 빌드·실행한 뒤
 #   AIRTABLE_API_URL=http://127.0.0.1:4101 GEMINI_API_URL=http://127.0.0.1:4102 MAIL_API_URL=http://127.0.0.1:4103

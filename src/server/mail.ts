@@ -1,5 +1,7 @@
 import "server-only";
 
+import nodemailer from "nodemailer";
+
 import {
   APPLY_NOTICE,
   deadlineNoticeLines,
@@ -15,11 +17,55 @@ import {
 import type { Verdict } from "@/lib/judge";
 import { env, isSimulated, now } from "./env";
 
-// 메일 발송 (Resend). 실패해도 자동으로 다시 보내지 않는다. 멱등 키로 같은 메일 두 번 발송을 막는다.
+// 메일 발송. GMAIL_USER·GMAIL_APP_PASSWORD가 있으면 Gmail(SMTP), 없으면 Resend.
+// 실패해도 자동으로 다시 보내지 않는다. 같은 메일 두 번 발송은 Airtable의 발송 시각 칸으로 막는다
+// (Resend는 멱등 키로 한 번 더 막는다).
 
 export class MailError extends Error {}
 
-export async function sendMail(m: { to: string; subject: string; html: string; text: string; idempotencyKey: string }): Promise<string> {
+type Mail = { to: string; subject: string; html: string; text: string; idempotencyKey: string };
+
+export const mailProvider = () => (env.gmailUser() && env.gmailAppPassword() ? "gmail" : "resend");
+
+export async function sendMail(m: Mail): Promise<string> {
+  return mailProvider() === "gmail" ? sendGmail(m) : sendResend(m);
+}
+
+async function sendGmail(m: Mail): Promise<string> {
+  const user = env.gmailUser();
+  const transport = nodemailer.createTransport({
+    host: env.smtpHost(),
+    port: env.smtpPort(),
+    secure: env.smtpSecure(),
+    auth: { user, pass: env.gmailAppPassword() },
+    // 응답이 없으면 8초 안에 끊는다(재시도 없음)
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 8_000,
+  });
+  try {
+    const info = await transport.sendMail({
+      from: { name: env.mailFromName(), address: user },
+      to: m.to,
+      subject: m.subject,
+      html: m.html,
+      text: m.text,
+      // 같은 메일을 메일함에서 알아볼 수 있게 (발송 막기는 Airtable 발송 시각으로 함)
+      headers: { "X-Entity-Ref-ID": m.idempotencyKey },
+    });
+    return info.messageId ?? "";
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/Invalid login|535|Username and Password not accepted/i.test(msg)) {
+      throw new MailError("Gmail 로그인 실패: GMAIL_USER와 앱 비밀번호(16자리)를 확인하세요.");
+    }
+    throw new MailError(`Gmail 발송 실패: ${msg.slice(0, 200)}`);
+  } finally {
+    transport.close();
+  }
+}
+
+async function sendResend(m: Mail): Promise<string> {
   let res: Response;
   try {
     res = await fetch(`${env.mailApiUrl()}/emails`, {

@@ -16,11 +16,18 @@ export const env = {
   cronSecret: () => required("CRON_SECRET"),
   mailKey: () => required("MAIL_API_KEY"),
   mailFrom: () => required("MAIL_FROM"),
+  // Gmail로 보낼 때 (두 값이 모두 있으면 Gmail, 없으면 Resend)
+  gmailUser: () => process.env.GMAIL_USER || "",
+  gmailAppPassword: () => (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, ""),
+  mailFromName: () => process.env.MAIL_FROM_NAME || "교환학생 지원 판정",
   appBaseUrl: () => required("APP_BASE_URL").replace(/\/+$/, ""),
   // 시험용으로만 바꾼다(가짜 서버). 운영에서는 비워 둔다.
   airtableApiUrl: () => process.env.AIRTABLE_API_URL || "https://api.airtable.com",
   geminiApiUrl: () => process.env.GEMINI_API_URL || "https://generativelanguage.googleapis.com",
   mailApiUrl: () => process.env.MAIL_API_URL || "https://api.resend.com",
+  smtpHost: () => process.env.SMTP_HOST || "smtp.gmail.com",
+  smtpPort: () => Number(process.env.SMTP_PORT || 465),
+  smtpSecure: () => process.env.SMTP_SECURE !== "false",
 };
 
 /** 서비스 기준 시각. SIMULATED_NOW가 있으면 그 값(모집 당시로 임의 설정), 없으면 실제 시각. */
