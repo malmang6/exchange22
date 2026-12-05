@@ -154,6 +154,8 @@ async function check() {
         const have = (got.options?.choices || []).map((c) => c.name).join(",");
         if (want !== have) bad(`${spec.name}.${f.name} 선택지 [${have}] (기대: [${want}])`);
       }
+      if (f.link && got.options?.prefersSingleRecordLink === false)
+        bad(`${spec.name}.${f.name}: "Allow linking to multiple records"가 켜져 있음 → Edit field에서 끄세요`);
       if (f.type === "number" && got.options?.precision !== f.options.precision)
         bad(`${spec.name}.${f.name} 소수 자릿수 ${got.options?.precision} (기대: ${f.options.precision})`);
     }
