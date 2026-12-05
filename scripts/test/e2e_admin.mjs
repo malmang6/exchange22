@@ -66,6 +66,8 @@ ok("새로고침으로 11개 표시");
 // 5) AI 정리 (5 + 5 + 1 세 묶음)
 const before = apiCalls.filter((c) => c === "POST /api/admin/parse").length;
 await page.getByRole("button", { name: "AI 정리 실행 (대기 11개)" }).click();
+await page.getByRole("button", { name: "AI 정리 실행 (대기 0개)" }).waitFor(); // 마지막 묶음까지 끝날 때까지
+await page.getByText(/AI 정리 중…/).waitFor({ state: "detached" });
 await page.getByRole("button", { name: "실패 1개 다시 정리" }).waitFor();
 assert.equal(apiCalls.filter((c) => c === "POST /api/admin/parse").length - before, 3);
 d = await dump();
