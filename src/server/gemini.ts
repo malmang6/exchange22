@@ -59,6 +59,9 @@ export async function generateJson(opts: {
     if (res.status === 429) {
       throw new GeminiError("AI 사용 한도를 넘었습니다(Gemini 429). 한도가 다시 채워진 뒤 시도하세요. 판정 결과는 그대로 볼 수 있습니다.");
     }
+    if (res.status === 503 || res.status === 500) {
+      throw new GeminiError(`Gemini 서버가 잠시 바쁩니다(Gemini ${res.status}). 내 설정 문제가 아니니, 몇 분 뒤 다시 시도하세요.`);
+    }
     const msg = String(data?.error?.message || `HTTP ${res.status}`).slice(0, 300);
     throw new GeminiError(`Gemini 호출 실패 (${res.status}): ${msg}`);
   }
