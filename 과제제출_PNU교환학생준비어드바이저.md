@@ -37,10 +37,10 @@
 | <img src="https://raw.githubusercontent.com/malmang6/exchange22/claude/exchange-student-eligibility-agu7ue/docs/screenshots/3_%EA%B2%B0%EA%B3%BC%ED%99%94%EB%A9%B4_%EC%9A%94%EC%95%BD_AI%EC%84%A4%EB%AA%85.png" width="400"> | <img src="https://raw.githubusercontent.com/malmang6/exchange22/claude/exchange-student-eligibility-agu7ue/docs/screenshots/4_%EA%B2%B0%EA%B3%BC%ED%99%94%EB%A9%B4_%EB%8C%80%ED%95%99%EB%B3%84_%EC%83%81%EC%84%B8.png" width="400"> |
 | 가능·조건부·불가 요약과 AI 설명 | 규칙별 통과 여부, 부족한 점, 자격기준 원문 |
 
-| 📧 결과 요약 메일 |
-| :---: |
-| <img src="https://raw.githubusercontent.com/malmang6/exchange22/claude/exchange-student-eligibility-agu7ue/docs/screenshots/5_%EA%B2%B0%EA%B3%BC%EB%A9%94%EC%9D%BC.png" width="560"> |
-| 지원 가능한 대학 목록을 항상 포함 |
+| 📧 결과 요약 메일 | ⏰ 마감 리마인더 메일 (D-7) |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/malmang6/exchange22/claude/exchange-student-eligibility-agu7ue/docs/screenshots/5_%EA%B2%B0%EA%B3%BC%EB%A9%94%EC%9D%BC.png" width="400"> | <img src="https://raw.githubusercontent.com/malmang6/exchange22/claude/exchange-student-eligibility-agu7ue/docs/screenshots/6_%EB%A6%AC%EB%A7%88%EC%9D%B8%EB%8D%94%EB%A9%94%EC%9D%BC.png" width="400"> |
+| 판정 직후 발송, 지원 가능한 대학 목록을 항상 포함 | 마감 7일 전·1일 전 09:00 자동 발송, 가능·보완 대상 대학 안내 |
 
 **③ 관리자 화면** (`/admin`, 관리자 토큰 필요): 교환지 엑셀 업로드 → AI 정리 → 원문과 대조해 검수·확정 → 공개, 학생 목록(메일 가림), 리마인더 실행
 
