@@ -22,8 +22,9 @@ export async function POST(req: Request) {
       alts,
       now(),
     );
-    const summary = await runExplanation(data.studentId, reqData);
-    if (!summary) return NextResponse.json({ error: "설명을 만들지 못했습니다. 잠시 후 다시 눌러 주세요." }, { status: 502 });
+    const r = await runExplanation(data.studentId, reqData);
+    // 실패 이유(검사 항목·Gemini 오류 문구)는 키를 담지 않으므로 그대로 보여 준다
+    if (!r.summary) return NextResponse.json({ error: `설명을 만들지 못했습니다 — ${r.error}` }, { status: 502 });
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("explain route failed", e instanceof Error ? e.message : e);

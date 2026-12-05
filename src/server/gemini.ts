@@ -10,6 +10,7 @@ export class GeminiError extends Error {}
 export type GeminiSchema = {
   type: "OBJECT" | "ARRAY" | "STRING" | "NUMBER" | "INTEGER" | "BOOLEAN";
   nullable?: boolean;
+  description?: string;
   enum?: string[];
   properties?: Record<string, GeminiSchema>;
   required?: string[];

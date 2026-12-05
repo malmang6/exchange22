@@ -108,7 +108,7 @@ export async function submitStudent(input: StudentForm): Promise<{ token: string
     alts.map(alternativeLine),
     now(),
   );
-  const ai = await runExplanation(created.id, explainReq);
+  const ai = (await runExplanation(created.id, explainReq)).summary;
   if (input.notifyConsent) {
     await deliverResultMail({
       studentId: created.id,
@@ -123,7 +123,7 @@ export async function submitStudent(input: StudentForm): Promise<{ token: string
 }
 
 /** AI 설명을 만들어 학생 행에 저장. 성공하면 요약 문장을, 실패하면 null. 자동 재시도 없음. */
-export async function runExplanation(studentId: string, req: ExplainRequest): Promise<string | null> {
+export async function runExplanation(studentId: string, req: ExplainRequest): Promise<{ summary: string | null; error: string | null }> {
   const ex = await explain(req);
   if (!ex.ok) console.error("explain failed", ex.error);
   try {
@@ -135,9 +135,9 @@ export async function runExplanation(studentId: string, req: ExplainRequest): Pr
     ]);
   } catch (e) {
     console.error("save explanation failed", e instanceof Error ? e.message : e);
-    return null;
+    return { summary: null, error: "설명을 저장하지 못했습니다." };
   }
-  return ex.ok ? ex.value.summary : null;
+  return ex.ok ? { summary: ex.value.summary, error: null } : { summary: null, error: ex.error };
 }
 
 /** 결과 메일 1회 발송. 성공하면 발송 시각, 실패하면 오류를 적는다(다시 보내지 않음). */

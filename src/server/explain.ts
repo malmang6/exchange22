@@ -25,8 +25,11 @@ const EXPLAIN_GEMINI_SCHEMA: GeminiSchema = {
   type: "OBJECT",
   required: ["summary", "steps"],
   properties: {
-    summary: { type: "STRING" },
-    steps: { type: "ARRAY", items: { type: "STRING" } },
+    summary: {
+      type: "STRING",
+      description: "존댓말 3~4문장. 첫 문장에 '가능 N곳, 조건부 N곳, 불가 N곳'(counts 그대로, 0곳 포함), 마지막 문장에 schedule.onlineDeadline 그대로.",
+    },
+    steps: { type: "ARRAY", items: { type: "STRING", description: "학생이 할 일 한 문장" }, description: "2~4개" },
   },
 };
 
@@ -97,7 +100,9 @@ export async function explain(req: ExplainRequest): Promise<{ ok: true; value: E
       timeoutMs: EXPLAIN_TIMEOUT_MS,
     });
     const c = checkExplanation(req, raw);
-    return c.value ? { ok: true, value: c.value } : { ok: false, error: `AI 설명 검사 실패: ${c.errors.join("; ")}` };
+    if (c.value) return { ok: true, value: c.value };
+    const got = (raw as { summary?: unknown })?.summary;
+    return { ok: false, error: `AI 설명 검사 실패: ${c.errors.join("; ")}${typeof got === "string" ? ` (AI 응답 요약: ${got.slice(0, 300)})` : ""}` };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "AI 설명 실패" };
   }
