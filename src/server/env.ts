@@ -13,6 +13,7 @@ export const env = {
   geminiKey: () => required("GEMINI_API_KEY"),
   geminiModel: () => required("GEMINI_MODEL").replace(/^models\//, ""),
   adminToken: () => required("ADMIN_TOKEN"),
+  cronSecret: () => required("CRON_SECRET"),
   mailKey: () => required("MAIL_API_KEY"),
   mailFrom: () => required("MAIL_FROM"),
   appBaseUrl: () => required("APP_BASE_URL").replace(/\/+$/, ""),

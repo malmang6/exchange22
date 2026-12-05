@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { adminFetch, ApiError, tokenStore } from "./api";
 import { ReviewTab } from "./review-tab";
+import { StudentsTab } from "./students-tab";
 import { UploadTab } from "./upload-tab";
 
 const TABS = [
@@ -77,12 +78,7 @@ export default function AdminPage() {
         <ReviewTab onAuthError={onAuthError} />
       </div>
       <div hidden={tab !== "students"}>
-        <Card>
-          <CardHeader>
-            <CardTitle>학생 목록</CardTitle>
-            <CardDescription>학생 입력·판정 기능을 만든 뒤 이곳에서 제출 목록과 메일 발송 상태를 확인합니다.</CardDescription>
-          </CardHeader>
-        </Card>
+        <StudentsTab onAuthError={onAuthError} />
       </div>
     </main>
   );

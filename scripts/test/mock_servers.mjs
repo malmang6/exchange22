@@ -82,7 +82,16 @@ function evalFormula(f, r) {
     const ids = [...f.matchAll(/RECORD_ID\(\)='(rec\w+)'/g)].map((x) => x[1]);
     return ids.includes(r.id);
   }
-  if ((m = f.match(/^AND\(\{(\w+)\}, \{(\w+)\}\)$/))) return !!r.fields[m[1]] && !!r.fields[m[2]];
+  if ((m = f.match(/^AND\((.*)\)$/))) {
+    // AND({a}, NOT({b}), ...) 만 지원
+    return m[1].split(/,\s*/).every((term) => {
+      const n = term.match(/^NOT\(\{(\w+)\}\)$/);
+      if (n) return !r.fields[n[1]];
+      const p = term.match(/^\{(\w+)\}$/);
+      if (p) return !!r.fields[p[1]];
+      throw new Error("mock: 모르는 수식 조각 " + term);
+    });
+  }
   if ((m = f.match(/^\{(\w+)\}='([^']*)'$/))) return r.fields[m[1]] === m[2];
   if ((m = f.match(/^FIND\('([^']*)', \{(\w+)\}\)=1$/))) return (r.fields[m[2]] ?? "").startsWith(m[1]);
   throw new Error("mock: 모르는 수식 " + f);
