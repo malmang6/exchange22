@@ -27,3 +27,9 @@ export function now(): Date {
   }
   return new Date();
 }
+
+/** 기준 시각이 임의로 설정되어 있는지 (화면 상단 안내 표시용) */
+export const isSimulated = () => {
+  const s = process.env.SIMULATED_NOW;
+  return !!s && !Number.isNaN(new Date(s).getTime());
+};

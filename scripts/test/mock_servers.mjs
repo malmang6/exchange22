@@ -3,7 +3,7 @@
 // GET http://127.0.0.1:4101/__dump 로 저장된 내용을 볼 수 있다.
 import http from "node:http";
 
-const store = { Universities: [] };
+const store = { Universities: [], Students: [], Results: [] };
 let seq = 0;
 const newId = () => "rec" + String(++seq).padStart(14, "0");
 export const calls = { airtable: 0, gemini: 0 };
@@ -14,7 +14,7 @@ const send = (res, code, obj) => { res.writeHead(code, { "Content-Type": "applic
 function airtable(req, res) {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/__dump") return send(res, 200, store);
-  if (url.pathname === "/__reset") { store.Universities = []; seq = 0; return send(res, 200, {}); }
+  if (url.pathname === "/__reset") { for (const k of Object.keys(store)) store[k] = []; seq = 0; return send(res, 200, {}); }
   calls.airtable++;
   if (req.headers.authorization !== "Bearer test-airtable-token") return send(res, 401, { error: { type: "AUTHENTICATION_REQUIRED" } });
   const m = url.pathname.match(/^\/v0\/(app[^/]+)\/([^/]+)(?:\/([^/]+))?$/);
@@ -29,7 +29,7 @@ function airtable(req, res) {
     if (req.method === "GET") {
       let rows = table;
       const f = url.searchParams.get("filterByFormula");
-      if (f) { const ids = [...f.matchAll(/RECORD_ID\(\)='(rec\w+)'/g)].map((x) => x[1]); rows = rows.filter((r) => ids.includes(r.id)); }
+      if (f) rows = rows.filter((r) => evalFormula(f, r));
       const off = Number(url.searchParams.get("offset") || 0);
       const page = rows.slice(off, off + 100);
       const fields = url.searchParams.getAll("fields[]");
@@ -38,13 +38,17 @@ function airtable(req, res) {
     }
     if (req.method === "POST") {
       if (body.records.length > 10) return send(res, 422, { error: { type: "INVALID_RECORDS", message: "too many" } });
-      const made = body.records.map((r) => {
+      let made;
+      try { made = body.records.map((r) => {
         // Airtable처럼 빈 값/undefined는 저장하지 않음
         const fields = Object.fromEntries(Object.entries(r.fields).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== false));
+        for (const [k, v] of Object.entries(fields)) {
+          if (Array.isArray(v) && !v.every((id) => Object.values(store).flat().some((x) => x.id === id))) throw new Error("bad link " + k);
+        }
         const rec = { id: newId(), createdTime: new Date().toISOString(), fields };
         table.push(rec);
         return rec;
-      });
+      }); } catch (e) { return send(res, 422, { error: { type: "INVALID_VALUE_FOR_COLUMN", message: e.message } }); }
       return send(res, 200, { records: made });
     }
     if (req.method === "PATCH") {
@@ -63,6 +67,19 @@ function airtable(req, res) {
     }
     send(res, 405, {});
   });
+}
+
+// 앱이 쓰는 몇 가지 수식만 흉내 낸다
+function evalFormula(f, r) {
+  let m;
+  if ((m = f.match(/^OR\((.*)\)$/)) && f.includes("RECORD_ID()")) {
+    const ids = [...f.matchAll(/RECORD_ID\(\)='(rec\w+)'/g)].map((x) => x[1]);
+    return ids.includes(r.id);
+  }
+  if ((m = f.match(/^AND\(\{(\w+)\}, \{(\w+)\}\)$/))) return !!r.fields[m[1]] && !!r.fields[m[2]];
+  if ((m = f.match(/^\{(\w+)\}='([^']*)'$/))) return r.fields[m[1]] === m[2];
+  if ((m = f.match(/^FIND\('([^']*)', \{(\w+)\}\)=1$/))) return (r.fields[m[2]] ?? "").startsWith(m[1]);
+  throw new Error("mock: 모르는 수식 " + f);
 }
 
 // 아주 단순한 규칙으로 '정리'해 주는 가짜 Gemini. 사아대학은 일부러 원문에 없는 TOEFL_MBS를 넣어 행 실패를 만든다.

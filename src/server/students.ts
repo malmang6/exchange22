@@ -1,0 +1,234 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+
+import { kstDate, SCORE_VALID_FROM } from "@/lib/constants";
+import { alternativesText, findAlternatives, judge, summarize, type JudgeResult, type Verdict } from "@/lib/judge";
+import { DATE_EXEMPT } from "@/lib/language";
+import type { StudentForm } from "@/lib/student-input";
+import { createRecords, listRecords } from "./airtable";
+import { now } from "./env";
+import { listPublishedForJudge } from "./universities";
+
+export const STUDENT_TABLE = "Students";
+export const RESULT_TABLE = "Results";
+
+export type StudentFields = {
+  submission_id?: string;
+  submitted_at?: string;
+  department?: string;
+  semesters?: number;
+  gpa?: number;
+  academic_probation?: boolean;
+  language_scores?: string;
+  countries?: string;
+  email?: string;
+  notify_consent?: boolean;
+  verdict_summary?: string;
+  ai_summary?: string;
+  ai_steps?: string;
+  ai_status?: "완료" | "실패";
+  result_mail_sent_at?: string;
+  d7_sent_at?: string;
+  d1_sent_at?: string;
+  mail_error?: string;
+  is_test?: boolean;
+};
+
+export type ResultFields = {
+  result_id?: string;
+  student?: string[];
+  university?: string[];
+  verdict?: Verdict;
+  rule1_probation?: string;
+  rule2_gpa?: string;
+  rule3_semesters?: string;
+  rule4_language?: string;
+  rule5_major?: string;
+  section_condition?: boolean;
+  reasons?: string;
+  gaps?: string;
+  alternatives?: string;
+  criteria_raw?: string;
+  judged_at?: string;
+};
+
+export class InputError extends Error {}
+
+export const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
+const newToken = () => randomBytes(24).toString("base64url"); // 32자
+
+/** 학생 제출: 저장 → 판정 → 결과 저장. 실패해도 자동으로 다시 시도하지 않는다. */
+export async function submitStudent(input: StudentForm): Promise<{ token: string; studentId: string }> {
+  const today = kstDate(now());
+  for (const s of input.scores) {
+    if (s.date > today) throw new InputError(`응시일(${s.date})은 기준일(${today}) 이전이어야 합니다.`);
+  }
+
+  const unis = await listPublishedForJudge();
+  if (!unis.length) throw new InputError("아직 공개된 대학이 없습니다. 관리자 공개 후 다시 이용하세요.");
+  const countries = new Set(unis.map((u) => u.country));
+  const bad = input.countries.filter((c) => !countries.has(c));
+  if (bad.length) throw new InputError(`공개된 대학이 없는 국가입니다: ${bad.join(", ")}. 화면을 새로고침하세요.`);
+
+  const student = { ...input };
+  const targets = unis.filter((u) => input.countries.includes(u.country));
+  const judged = targets.map((u) => ({ u, r: judge(student, u, today) }));
+  const alts = judged.some((j) => j.r.rules.rule2_gpa === "불가") ? findAlternatives(student, unis, today) : [];
+  const summary = summarize(judged.map((j) => j.r));
+
+  const token = newToken();
+  const realNow = new Date().toISOString();
+  const [created] = await createRecords<StudentFields>(STUDENT_TABLE, [
+    {
+      submission_id: token,
+      submitted_at: realNow,
+      department: input.department,
+      semesters: input.semesters,
+      gpa: input.gpa,
+      academic_probation: input.academicProbation,
+      language_scores: JSON.stringify(input.scores),
+      countries: JSON.stringify(input.countries),
+      email: input.email,
+      notify_consent: input.notifyConsent,
+      verdict_summary: summary.text,
+    },
+  ]);
+
+  await createRecords<ResultFields>(
+    RESULT_TABLE,
+    judged.map(({ u, r }, i) => toResultFields(token, i + 1, created.id, u.id, u.criteriaRaw, r, alternativesText(r, alts), realNow)),
+  );
+  return { token, studentId: created.id };
+}
+
+function toResultFields(
+  token: string,
+  n: number,
+  studentId: string,
+  uniId: string,
+  criteriaRaw: string,
+  r: JudgeResult,
+  alternatives: string[],
+  at: string,
+): ResultFields {
+  return {
+    result_id: `${token}-${String(n).padStart(3, "0")}`,
+    student: [studentId],
+    university: [uniId],
+    verdict: r.verdict,
+    ...r.rules,
+    section_condition: r.sectionCondition,
+    reasons: r.reasons.join("\n"),
+    gaps: r.gaps.join("\n"),
+    alternatives: alternatives.join("\n"),
+    criteria_raw: criteriaRaw,
+    judged_at: at,
+  };
+}
+
+/** 입력 성적 중 인정 기간이 지난 것 (화면 경고용) */
+export const isExpiredScore = (s: { test: string; date: string }) =>
+  !DATE_EXEMPT.has(s.test as never) && s.date < SCORE_VALID_FROM;
+
+// ---- 결과 화면용 읽기 ----
+
+export type ResultRow = {
+  verdict: Verdict;
+  rules: JudgeResult["rules"];
+  sectionCondition: boolean;
+  reasons: string[];
+  gaps: string[];
+  alternatives: string[];
+  criteriaRaw: string;
+  university: { name: string; nameEn: string; country: string; language: string; quota: number; programType: string; detailsRaw: string; memo: string } | null;
+};
+
+export type StudentResult = {
+  submittedAt: string;
+  summaryText: string;
+  counts: Record<Verdict, number>;
+  countries: string[];
+  aiSummary: string;
+  aiSteps: string[];
+  aiStatus: string;
+  rows: ResultRow[];
+};
+
+const lines = (s?: string) => (s ? s.split("\n").filter(Boolean) : []);
+
+export async function loadStudentResult(token: string): Promise<StudentResult | null> {
+  if (!TOKEN_RE.test(token)) return null;
+  const [st] = await listRecords<StudentFields>(STUDENT_TABLE, {
+    filterByFormula: `{submission_id}='${token}'`,
+    maxRecords: 1,
+    // 메일 주소는 읽지 않는다
+    fields: ["submitted_at", "countries", "verdict_summary", "ai_summary", "ai_steps", "ai_status"],
+  });
+  if (!st) return null;
+  const results = await listRecords<ResultFields>(RESULT_TABLE, {
+    filterByFormula: `FIND('${token}-', {result_id})=1`,
+  });
+  const uniIds = [...new Set(results.flatMap((r) => r.fields.university ?? []))];
+  const unis = uniIds.length
+    ? await listRecords<import("./universities").UniFields>("Universities", {
+        filterByFormula: `OR(${uniIds.map((id) => `RECORD_ID()='${id}'`).join(",")})`,
+        fields: ["name", "name_en", "country", "language", "quota", "program_type", "details_raw", "final_memo"],
+      })
+    : [];
+  const uniMap = new Map(unis.map((u) => [u.id, u.fields]));
+  const order: Record<Verdict, number> = { 가능: 0, 조건부: 1, 불가: 2 };
+  const rows: ResultRow[] = results
+    .sort((a, b) => (a.fields.result_id ?? "").localeCompare(b.fields.result_id ?? ""))
+    .map((r) => {
+      const f = r.fields;
+      const u = uniMap.get(f.university?.[0] ?? "");
+      return {
+        verdict: f.verdict ?? "조건부",
+        rules: {
+          rule1_probation: (f.rule1_probation ?? "통과") as JudgeResult["rules"]["rule1_probation"],
+          rule2_gpa: (f.rule2_gpa ?? "해당없음") as JudgeResult["rules"]["rule2_gpa"],
+          rule3_semesters: (f.rule3_semesters ?? "해당없음") as JudgeResult["rules"]["rule3_semesters"],
+          rule4_language: (f.rule4_language ?? "해당없음") as JudgeResult["rules"]["rule4_language"],
+          rule5_major: (f.rule5_major ?? "해당없음") as JudgeResult["rules"]["rule5_major"],
+        },
+        sectionCondition: !!f.section_condition,
+        reasons: lines(f.reasons),
+        gaps: lines(f.gaps),
+        alternatives: lines(f.alternatives),
+        criteriaRaw: f.criteria_raw ?? "",
+        university: u
+          ? {
+              name: u.name ?? "",
+              nameEn: u.name_en ?? "",
+              country: u.country ?? "",
+              language: u.language ?? "",
+              quota: u.quota ?? 0,
+              programType: u.program_type ?? "",
+              detailsRaw: u.details_raw ?? "",
+              memo: u.final_memo ?? "",
+            }
+          : null,
+      };
+    })
+    .sort((a, b) => order[a.verdict] - order[b.verdict]);
+  const counts = summarize(rows).counts;
+  let aiSteps: string[] = [];
+  try {
+    aiSteps = st.fields.ai_steps ? JSON.parse(st.fields.ai_steps) : [];
+  } catch {}
+  let countries: string[] = [];
+  try {
+    countries = JSON.parse(st.fields.countries ?? "[]");
+  } catch {}
+  return {
+    submittedAt: st.fields.submitted_at ?? "",
+    summaryText: summarize(rows).text,
+    counts,
+    countries,
+    aiSummary: st.fields.ai_summary ?? "",
+    aiSteps,
+    aiStatus: st.fields.ai_status ?? "",
+    rows,
+  };
+}

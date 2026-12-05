@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AdminUniversity } from "@/lib/admin-types";
+import type { JudgeUniversity } from "@/lib/judge";
 import { listRecords, type AirtableRecord } from "./airtable";
 import { fromLanguageJson } from "./parse";
 
@@ -81,4 +82,37 @@ export function toAdminUniversity(r: AirtableRecord<UniFields>): AdminUniversity
 
 export async function listUniversities() {
   return listRecords<UniFields>(UNI_TABLE);
+}
+
+/** 공개된 대학의 확정값만 판정용으로 읽는다 */
+export async function listPublishedForJudge(): Promise<(JudgeUniversity & { criteriaRaw: string; detailsRaw: string; nameEn: string; programType: string })[]> {
+  const recs = await listRecords<UniFields>(UNI_TABLE, { filterByFormula: "AND({published}, {reviewed_at})" });
+  return recs.map((r) => {
+    const f = r.fields;
+    return {
+      id: r.id,
+      name: f.name ?? "",
+      nameEn: f.name_en ?? "",
+      programType: f.program_type ?? "",
+      country: f.country ?? "",
+      language: f.language ?? "",
+      quota: f.quota ?? 0,
+      minGpa: num(f.final_min_gpa),
+      minSemesters: num(f.final_min_semesters),
+      languageCriteria: fromLanguageJson(f.final_language),
+      sectionCondition: !!f.final_section_condition,
+      majorMatch: f.final_major_match ?? null,
+      memo: f.final_memo ?? "",
+      criteriaRaw: f.criteria_raw ?? "",
+      detailsRaw: f.details_raw ?? "",
+    };
+  });
+}
+
+/** 공개된 대학의 국가 목록 (입력 화면 선택지) */
+export async function listPublishedCountries(): Promise<{ country: string; count: number }[]> {
+  const recs = await listRecords<UniFields>(UNI_TABLE, { filterByFormula: "AND({published}, {reviewed_at})", fields: ["country"] });
+  const m = new Map<string, number>();
+  recs.forEach((r) => r.fields.country && m.set(r.fields.country, (m.get(r.fields.country) ?? 0) + 1));
+  return [...m].map(([country, count]) => ({ country, count })).sort((a, b) => a.country.localeCompare(b.country, "ko"));
 }

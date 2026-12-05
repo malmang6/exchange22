@@ -108,3 +108,42 @@ export function isValidCriterion(test: TestCode, min: string): boolean {
 }
 
 export type LanguageCriterion = { test: TestCode; min: string; raw: string };
+
+/** 학생 입력 칸 안내 (화면용) */
+export const SCORE_HINTS: Partial<Record<TestCode, string>> = {
+  TOEFL_IBT: "정수 0–120",
+  TOEFL_MBS: "정수 0–120",
+  TOEFL_HOME: "정수 0–120",
+  TOEFL_IBT_NEW: "1.0–6.0, 0.5 단위",
+  TOEFL_ITP: "정수 310–677",
+  IELTS: "0–9.0, 0.5 단위",
+  IELTS_OSR: "0–9.0, 0.5 단위",
+  TOEIC: "정수 10–990",
+  ONDAF: "정수 0–200",
+  OTHER: "시험 이름과 점수 (자동 비교하지 않음)",
+};
+
+/** 등급형 시험의 선택지 (화면 드롭다운) */
+export const GRADE_OPTIONS: Partial<Record<TestCode, string[]>> = {
+  JLPT: ["N1", "N2", "N3", "N4", "N5"],
+  HSK: ["6", "5", "4", "3", "2", "1"],
+  DELF: ["C2", "C1", "B2", "B1", "A2", "A1"],
+  ZD: ["C2", "C1", "B2", "B1", "A2", "A1"],
+  DELE: ["C2", "C1", "B2", "B1", "A2", "A1"],
+  CILS: ["C2", "C1", "B2", "B1", "A2", "A1"],
+  TESTDAF: ["TDN5", "TDN4", "TDN3"],
+};
+
+const INT_TESTS: ReadonlySet<TestCode> = new Set(["TOEFL_IBT", "TOEFL_MBS", "TOEFL_HOME", "TOEFL_ITP", "TOEIC", "ONDAF"]);
+const HALF_TESTS: ReadonlySet<TestCode> = new Set(["TOEFL_IBT_NEW", "IELTS", "IELTS_OSR"]);
+
+/** 학생이 입력한 점수 검사. 맞으면 null, 틀리면 이유 문장. */
+export function scoreInputError(test: TestCode, value: string): string | null {
+  const v = value.trim();
+  if (!v) return "점수를 입력하세요.";
+  if (test === "OTHER") return v.length <= 50 ? null : "50자 이내로 입력하세요.";
+  if (rankScore(test, v) === null) return `${TEST_LABELS[test]} 점수 형식이 맞지 않습니다${SCORE_HINTS[test] ? ` (${SCORE_HINTS[test]})` : ""}.`;
+  if (INT_TESTS.has(test) && !/^\d+$/.test(v)) return "정수로 입력하세요.";
+  if (HALF_TESTS.has(test) && !Number.isInteger(Number(v) * 2)) return "0.5 단위로 입력하세요.";
+  return null;
+}
