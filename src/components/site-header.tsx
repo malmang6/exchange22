@@ -1,7 +1,7 @@
 import { CalendarClock, FileCheck2, GraduationCap, Plane } from "lucide-react";
 import Link from "next/link";
 
-import { deadlineNoticeLines, DEADLINES, daysUntil, kstLabel, RECRUITMENT_NAME, simulationNotice, SOURCE_NOTICE } from "@/lib/constants";
+import { SERVICE_NAME, deadlineNoticeLines, DEADLINES, daysUntil, kstLabel, RECRUITMENT_NAME, simulationNotice, SOURCE_NOTICE } from "@/lib/constants";
 
 /** 상단 브랜드 줄 */
 export function BrandBar() {
@@ -12,7 +12,7 @@ export function BrandBar() {
           <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <GraduationCap className="size-4.5" />
           </span>
-          <span>교환학생 지원 판정</span>
+          <span>{SERVICE_NAME}</span>
         </Link>
         <span className="ml-auto rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">2027-1 정규 1차</span>
       </div>

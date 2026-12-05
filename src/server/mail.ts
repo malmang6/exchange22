@@ -13,6 +13,7 @@ import {
   kstLabel,
   NEXT_RECRUITMENT,
   RECRUITMENT_NAME,
+  SERVICE_NAME,
   simulationNotice,
 } from "@/lib/constants";
 import type { Verdict } from "@/lib/judge";
@@ -183,7 +184,7 @@ function layout(p: { heading: string; preheader: string; body: string; link: str
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;font-family:${FONT}">
 <tr><td style="padding:0 0 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.navy}" style="background:${C.navy};background-image:linear-gradient(135deg,${C.navy},${C.navy2});border-radius:20px;border-collapse:separate"><tr><td style="padding:24px 24px 22px;color:#ffffff">
-<p style="margin:0;font-size:13px;font-weight:700;color:#cfd9ff">✈️ 교환학생 지원 판정</p>
+<p style="margin:0;font-size:13px;font-weight:700;color:#cfd9ff">✈️ ${esc(SERVICE_NAME)}</p>
 <p style="margin:10px 0 0;font-size:12px;color:#cfd9ff">${esc(RECRUITMENT_NAME)}</p>
 <h1 style="margin:4px 0 14px;font-size:22px;line-height:1.35;color:#ffffff">${esc(p.heading)}</h1>
 <span style="display:inline-block;background:#ffffff;color:${C.navy};border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700">온라인 지원 마감 ${kstLabel(DEADLINES.online, true)} &nbsp;<span style="background:${closed ? C.불가.bar : C.navy};color:#fff;border-radius:6px;padding:1px 7px">${dday}</span></span>
@@ -270,7 +271,7 @@ export function resultMail(p: { token: string; counts: Record<Verdict, number>; 
     link,
   );
   return {
-    subject: `[교환학생 판정] 결과 요약: 가능 ${c.가능}곳 · 1차 지원 마감 ${md(DEADLINES.online)}`,
+    subject: `[${SERVICE_NAME}] 결과 요약: 가능 ${c.가능}곳 · 1차 지원 마감 ${md(DEADLINES.online)}`,
     html: layout({
       heading: "판정 결과를 알려 드립니다",
       preheader: okNames.length ? `지원 가능: ${okNames.join(", ")}` : countLine,
@@ -293,7 +294,7 @@ export function reminderMail(p: { token: string; daysLeft: number; counts: Recor
       )
     : "";
   return {
-    subject: `[교환학생 판정] 1차 온라인 지원 마감 ${p.daysLeft}일 전입니다`,
+    subject: `[${SERVICE_NAME}] 1차 온라인 지원 마감 ${p.daysLeft}일 전입니다`,
     html: layout({
       heading,
       preheader: okNames.length ? `지원 가능: ${okNames.join(", ")} · 마감 ${kstLabel(DEADLINES.online, true)}` : `마감 ${kstLabel(DEADLINES.online, true)}`,

@@ -19,7 +19,7 @@ export const env = {
   // Gmail로 보낼 때 (두 값이 모두 있으면 Gmail, 없으면 Resend)
   gmailUser: () => process.env.GMAIL_USER || "",
   gmailAppPassword: () => (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, ""),
-  mailFromName: () => process.env.MAIL_FROM_NAME || "교환학생 지원 판정",
+  mailFromName: () => process.env.MAIL_FROM_NAME || "PNU 교환학생 준비 어드바이저",
   appBaseUrl: () => required("APP_BASE_URL").replace(/\/+$/, ""),
   // 시험용으로만 바꾼다(가짜 서버). 운영에서는 비워 둔다.
   airtableApiUrl: () => process.env.AIRTABLE_API_URL || "https://api.airtable.com",
