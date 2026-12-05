@@ -39,7 +39,7 @@
 
 | 📧 결과 요약 메일 | ⏰ 마감 리마인더 메일 (D-7) |
 | :---: | :---: |
-| <img src="docs/screenshots/5_결과메일.png" width="400"> | <img src="docs/screenshots/6_리마인더메일.png" width="400"> |
+| <img src="docs/screenshots/7_결과메일_전체.png" width="400"> | <img src="docs/screenshots/6_리마인더메일.png" width="400"> |
 | 판정 직후 발송, 지원 가능한 대학 목록을 항상 포함 | 마감 7일 전·1일 전 09:00 자동 발송, 가능·보완 대상 대학 안내 |
 
 **③ 관리자 화면** (`/admin`, 관리자 토큰 필요): 교환지 엑셀 업로드 → AI 정리 → 원문과 대조해 검수·확정 → 공개, 학생 목록(메일 가림), 리마인더 실행
