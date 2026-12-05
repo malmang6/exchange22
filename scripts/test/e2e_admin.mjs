@@ -47,7 +47,7 @@ let d = await dump();
 assert.equal(d.Universities.length, 11);
 assert.ok(d.Universities.every((u) => u.fields.parse_status === "대기" && !u.fields.published));
 ok("업로드 11행 저장(대기·미공개), 합계행·'미정'행 제외");
-await page.screenshot({ path: process.env.SHOT_DIR + "/1_upload.png" });
+await page.screenshot({ path: (process.env.SHOT_DIR ?? "/tmp") + "/1_upload.png" });
 
 // 같은 파일 다시 올리면 모두 중복
 await page.getByRole("button", { name: "올리기" }).click();
@@ -132,9 +132,9 @@ assert.equal(r.status, 400); ok("API로 해석 불가 점수 저장 거부");
 await page.locator("select").first().selectOption("published");
 assert.equal(await page.getByTestId("uni-card").count(), 1); ok("'공개' 필터 1개");
 await page.locator("select").first().selectOption("all");
-await page.screenshot({ path: process.env.SHOT_DIR + "/2_review.png", fullPage: false });
+await page.screenshot({ path: (process.env.SHOT_DIR ?? "/tmp") + "/2_review.png", fullPage: false });
 await dara.scrollIntoViewIfNeeded();
-await dara.screenshot({ path: process.env.SHOT_DIR + "/3_card.png" });
+await dara.screenshot({ path: (process.env.SHOT_DIR ?? "/tmp") + "/3_card.png" });
 
 // 11) 나가기 → 토큰 지워짐
 await page.getByRole("button", { name: "나가기" }).click();

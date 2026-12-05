@@ -101,7 +101,7 @@ assert.ok(!html.includes("virtual.student@example.com"), "HTML에도 메일 주�
 ok("결과 화면: 고정 문구 위·아래, 대안, 다음 모집, 지원 안내, 메일 주소 미표시");
 await card("(가상) 다라대학").getByText("자세히").click();
 await card("(가상) 다라대학").getByText("학점 0.10점 부족").waitFor();
-await page.screenshot({ path: process.env.SHOT_DIR + "/4_result.png", fullPage: true });
+await page.screenshot({ path: (process.env.SHOT_DIR ?? "/tmp") + "/4_result.png", fullPage: true });
 
 // 5) 저장 내용
 const d = await dump();

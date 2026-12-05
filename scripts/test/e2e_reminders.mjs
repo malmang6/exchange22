@@ -108,7 +108,7 @@ await page.getByTestId("students-table").waitFor();
 const html = await page.content();
 assert.ok(html.includes("ye***@example.com") && !html.includes("yes@example.com"), "메일 가림");
 assert.ok(html.includes("D-7 리마인더") || html.includes("결과 메일: 메일 발송 실패"), "오류 표시");
-await page.screenshot({ path: process.env.SHOT_DIR + "/5_students.png" });
+await page.screenshot({ path: (process.env.SHOT_DIR ?? "/tmp") + "/5_students.png" });
 await browser.close();
 ok("관리자 학생 목록: 새로고침으로만, 메일 주소 가림, 발송 상태·오류 표시");
 console.log("리마인더 e2e 모두 통과");
