@@ -10,7 +10,11 @@ import { EXPLAIN_SYSTEM_PROMPT } from "./prompts.generated";
 // AI 판정 설명 (prompts/02_판정설명.md). 판정은 이미 끝났고 AI는 설명만 쓴다.
 // 형식·검사를 통과하지 못하면 저장하지 않는다. 자동 재시도 없음.
 
-export const EXPLAIN_TIMEOUT_MS = 25_000;
+// Vercel 함수는 60초에 끊긴다. 요청 시작부터 50초 안에 Gemini를 끝내고, 나머지는 저장·메일에 쓴다.
+const FUNCTION_BUDGET_MS = 50_000;
+const MIN_TIMEOUT_MS = 10_000;
+/** 요청 시작 시각 기준으로 Gemini에 줄 수 있는 남은 시간 */
+export const explainTimeout = (startedAt: number) => Math.max(MIN_TIMEOUT_MS, FUNCTION_BUDGET_MS - (Date.now() - startedAt));
 
 const responseSchema = z
   .object({
@@ -90,14 +94,15 @@ export function checkExplanation(req: ExplainRequest, raw: unknown): { value?: E
   return errors.length ? { errors } : { value: parsed.data, errors };
 }
 
-export async function explain(req: ExplainRequest): Promise<{ ok: true; value: Explanation } | { ok: false; error: string }> {
+export async function explain(req: ExplainRequest, timeoutMs: number): Promise<{ ok: true; value: Explanation } | { ok: false; error: string }> {
   try {
     const raw = await generateJson({
       system: EXPLAIN_SYSTEM_PROMPT,
       user: JSON.stringify(req),
       schema: EXPLAIN_GEMINI_SCHEMA,
       temperature: 0.2,
-      timeoutMs: EXPLAIN_TIMEOUT_MS,
+      timeoutMs,
+      thinkingLevel: "minimal",
     });
     const c = checkExplanation(req, raw);
     if (c.value) return { ok: true, value: c.value };

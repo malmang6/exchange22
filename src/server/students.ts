@@ -7,7 +7,7 @@ import { alternativeLine, alternativesText, findAlternatives, judge, summarize, 
 import { DATE_EXEMPT } from "@/lib/language";
 import type { StudentForm } from "@/lib/student-input";
 import { createRecords, listRecords, updateRecords } from "./airtable";
-import { buildExplainRequest, explain, type ExplainRequest } from "./explain";
+import { buildExplainRequest, explain, explainTimeout, type ExplainRequest } from "./explain";
 import { resultMail, sendMail } from "./mail";
 import { now } from "./env";
 import { listPublishedForJudge } from "./universities";
@@ -62,6 +62,7 @@ const newToken = () => randomBytes(24).toString("base64url"); // 32자
 
 /** 학생 제출: 저장 → 판정 → 결과 저장. 실패해도 자동으로 다시 시도하지 않는다. */
 export async function submitStudent(input: StudentForm): Promise<{ token: string; studentId: string }> {
+  const startedAt = Date.now();
   const today = kstDate(now());
   for (const s of input.scores) {
     if (s.date > today) throw new InputError(`응시일(${s.date})은 기준일(${today}) 이전이어야 합니다.`);
@@ -108,7 +109,7 @@ export async function submitStudent(input: StudentForm): Promise<{ token: string
     alts.map(alternativeLine),
     now(),
   );
-  const ai = (await runExplanation(created.id, explainReq)).summary;
+  const ai = (await runExplanation(created.id, explainReq, explainTimeout(startedAt))).summary;
   if (input.notifyConsent) {
     await deliverResultMail({
       studentId: created.id,
@@ -123,8 +124,8 @@ export async function submitStudent(input: StudentForm): Promise<{ token: string
 }
 
 /** AI 설명을 만들어 학생 행에 저장. 성공하면 요약 문장을, 실패하면 null. 자동 재시도 없음. */
-export async function runExplanation(studentId: string, req: ExplainRequest): Promise<{ summary: string | null; error: string | null }> {
-  const ex = await explain(req);
+export async function runExplanation(studentId: string, req: ExplainRequest, timeoutMs: number): Promise<{ summary: string | null; error: string | null }> {
+  const ex = await explain(req, timeoutMs);
   if (!ex.ok) console.error("explain failed", ex.error);
   try {
     await updateRecords<StudentFields>(STUDENT_TABLE, [

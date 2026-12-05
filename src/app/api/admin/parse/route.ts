@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       });
     } catch (e) {
       // Gemini 호출 자체가 실패: 묶음 전체를 실패로 기록하고 끝낸다(재시도하지 않음)
-      const msg = e instanceof Error ? e.message : "Gemini 호출 실패";
+      const msg = `${e instanceof Error ? e.message : "Gemini 호출 실패"} 대학 수를 줄여 다시 정리하세요.`;
       updates = records.map((r) => ({ id: r.id, fields: { parse_status: "실패" as const, parse_error: msg } }));
     }
     const saved = await updateRecords<UniFields>(UNI_TABLE, updates);

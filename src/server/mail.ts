@@ -29,7 +29,7 @@ export async function sendMail(m: { to: string; subject: string; html: string; t
       },
       body: JSON.stringify({ from: env.mailFrom(), to: [m.to], subject: m.subject, html: m.html, text: m.text }),
       cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(8_000),
     });
   } catch (e) {
     throw new MailError(`메일 서비스에 연결하지 못했습니다: ${e instanceof Error ? e.message : e}`);
